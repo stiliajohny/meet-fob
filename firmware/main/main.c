@@ -5,6 +5,8 @@
 
 #include "meet_arbiter.h"
 #include "meet_ble.h"
+#include "meet_cdc_ota.h"
+#include "meet_ota.h"
 #include "meet_power.h"
 #include "meet_ui.h"
 #include "meet_usb.h"
@@ -16,6 +18,20 @@
 
 static const char *TAG = "meet_fob";
 static meet_arbiter_t s_arb;
+
+static void meet_on_ota(const meet_fob_ota_status_t *status) {
+  if (status == NULL) {
+    return;
+  }
+  const bool active = status->state == MEET_FOB_OTA_STATE_READY ||
+                      status->state == MEET_FOB_OTA_STATE_WRITING ||
+                      status->state == MEET_FOB_OTA_STATE_VERIFY ||
+                      status->state == MEET_FOB_OTA_STATE_REBOOT;
+  meet_power_set_inhibit_sleep(active);
+  meet_ui_set_ota(active, status->percent);
+  meet_ble_publish_ota(status);
+  meet_cdc_ota_publish(status);
+}
 
 static void meet_refresh_ui(void) {
   meet_ui_set_status(meet_arbiter_ui_status(&s_arb));
@@ -123,8 +139,10 @@ void app_main(void) {
   meet_ble_set_power_cbs(meet_on_sleep_config, meet_on_sleep_config_read,
                          meet_on_info);
   meet_ble_init(meet_on_ble_status, meet_on_ble_conn);
+  meet_ota_init(meet_on_ota);
   (void)PWR_Key_Start_Monitor(0, NULL, 0);
   meet_power_start();
   meet_refresh_ui();
+  meet_ota_confirm_boot();
   ESP_LOGI(TAG, "Meet fob ready");
 }

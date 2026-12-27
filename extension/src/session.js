@@ -1,6 +1,8 @@
 /**
  * Visible extension page that owns the Web Bluetooth GATT session.
  */
+import { flashBoot, requestBootPort } from "./flash-boot.js";
+import { flashBle, flashCdc, requestAppPort } from "./flash-ota.js";
 import {
     BATT_UNKNOWN,
     CAM_UNKNOWN,
@@ -10,6 +12,9 @@ import {
     CONFIG_UUID,
     DEVICE_NAME,
     INFO_UUID,
+    OTA_CTRL_UUID,
+    STATUS_LIVE,
+    STATUS_MUTED,
     STATUS_PAIRING,
     STATUS_UUID,
     STATUS_WAIT,
@@ -23,6 +28,13 @@ import {
     unpackInfo,
     unpackSleepConfig,
 } from "./protocol.js";
+import {
+    digestMatches,
+    downloadAsset,
+    fetchFirmwareReleases,
+    sha256Bytes,
+    supportsOta,
+} from "./updates.js";
 
 const statusEl = document.getElementById("status");
 const connectBtn = document.getElementById("connect");
@@ -42,7 +54,12 @@ const cameraEl = document.getElementById("camera");
 const updateEl = document.getElementById("update");
 const updateDeviceEl = document.getElementById("update-device");
 const updateLatestEl = document.getElementById("update-latest");
-const updateLinkEl = document.getElementById("update-link");
+const releaseEl = document.getElementById("release");
+const flashBleBtn = document.getElementById("flash-ble");
+const flashUsbBtn = document.getElementById("flash-usb");
+const flashBootBtn = document.getElementById("flash-boot");
+const flashProgressEl = document.getElementById("flash-progress");
+const flashStatusEl = document.getElementById("flash-status");
 
 let device = null;
 let cmdChar = null;
@@ -55,6 +72,11 @@ let syncToken = 0;
 let lastStatus = STATUS_WAIT;
 let lastCamera = CAM_UNKNOWN;
 let lastReportedFirmware = "";
+let gattService = null;
+let deviceOta = false;
+let releases = [];
+let flashing = false;
+let inCall = false;
 
 function setStatus(text) {
   statusEl.textContent = text;
@@ -76,13 +98,145 @@ function clearDevice() {
   setControlsEnabled(false);
 }
 
+function selectedRelease() {
+  return releases.find((item) => item.version === releaseEl.value) || null;
+}
+
+function setFlashStatus(text) {
+  flashStatusEl.textContent = text || "";
+}
+
+function setFlashProgress(percent) {
+  if (percent == null) {
+    flashProgressEl.hidden = true;
+    flashProgressEl.value = 0;
+    return;
+  }
+  flashProgressEl.hidden = false;
+  flashProgressEl.value = Math.max(0, Math.min(100, percent));
+}
+
+function refreshFlashButtons() {
+  const release = selectedRelease();
+  const blocked = flashing || inCall || !release;
+  flashBleBtn.disabled =
+    blocked || !device || !gattService || !deviceOta || !release.ota;
+  flashUsbBtn.disabled = blocked || !release.ota;
+  flashBootBtn.disabled = blocked || !release.full;
+}
+
 function renderUpdate(update) {
   const available = Boolean(update && update.available);
   updateEl.style.display = available ? "block" : "none";
   if (!available) return;
   updateDeviceEl.textContent = update.deviceFirmware || "—";
   updateLatestEl.textContent = update.latest || "—";
-  if (update.url) updateLinkEl.href = update.url;
+}
+
+async function loadReleases() {
+  try {
+    releases = await fetchFirmwareReleases();
+  } catch (_err) {
+    releases = [];
+  }
+  releaseEl.replaceChildren();
+  if (!releases.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "No GitHub releases found";
+    releaseEl.append(option);
+    refreshFlashButtons();
+    return;
+  }
+  for (const release of releases) {
+    const option = document.createElement("option");
+    option.value = release.version;
+    option.textContent = release.ota
+      ? `${release.version}`
+      : `${release.version} (BOOT flash only)`;
+    releaseEl.append(option);
+  }
+  refreshFlashButtons();
+}
+
+async function prepareImage(kind) {
+  const release = selectedRelease();
+  if (!release) throw new Error("Choose a GitHub release first");
+  if (inCall) throw new Error("End the Meet call before flashing");
+  const asset = kind === "full" ? release.full : release.app;
+  if (!asset) {
+    throw new Error(
+      kind === "full"
+        ? "That release has no meet-fob-full.bin"
+        : "That release has no app image",
+    );
+  }
+  setFlashStatus(`Downloading ${release.version}…`);
+  const image = await downloadAsset(asset);
+  const sha = await sha256Bytes(image);
+  if (!digestMatches(sha, asset.digest)) {
+    throw new Error("Downloaded firmware hash does not match GitHub");
+  }
+  return { release, image, sha };
+}
+
+async function runFlash(kind) {
+  if (flashing) return;
+  flashing = true;
+  refreshFlashButtons();
+  setFlashProgress(0);
+  try {
+    if (kind === "ble") {
+      if (!gattService || !deviceOta) {
+        throw new Error("Connect a 1.2.0 or newer fob over BLE first");
+      }
+      const { image, sha } = await prepareImage("app");
+      setFlashStatus("Installing over BLE…");
+      await flashBle(gattService, image, sha, (status) => {
+        setFlashProgress(status.percent);
+        setFlashStatus(`BLE install ${status.percent}%`);
+      });
+      setFlashStatus("BLE install complete. Reconnect after the fob reboots.");
+    } else if (kind === "usb") {
+      const release = selectedRelease();
+      if (!release || !release.ota) {
+        throw new Error("Running USB install needs firmware 1.2.0 or newer");
+      }
+      const { image, sha } = await prepareImage("app");
+      setFlashStatus("Choose the running Meet Fob USB port…");
+      const port = await requestAppPort();
+      await flashCdc(port, image, sha, (status) => {
+        setFlashProgress(status.percent);
+        setFlashStatus(`USB install ${status.percent}%`);
+      });
+      setFlashStatus("USB install complete. The fob is rebooting.");
+    } else {
+      const { image } = await prepareImage("full");
+      setFlashStatus(
+        "Power off, hold BOOT, power on, then choose the download port…",
+      );
+      const port = await requestBootPort();
+      const info = port.getInfo ? port.getInfo() : {};
+      if (info.usbProductId === 0x80f0) {
+        throw new Error(
+          "That port is the running fob. Use BOOT mode for a full flash.",
+        );
+      }
+      await flashBoot(port, image, (written, total) => {
+        const percent = total ? Math.floor((written * 100) / total) : 0;
+        setFlashProgress(percent);
+        setFlashStatus(`BOOT flash ${percent}%`);
+      });
+      setFlashStatus("BOOT flash complete. The fob is rebooting.");
+    }
+    setFlashProgress(100);
+  } catch (err) {
+    setFlashStatus(err.message || "Flash failed");
+    setFlashProgress(null);
+  } finally {
+    flashing = false;
+    refreshFlashButtons();
+  }
 }
 
 async function reportFirmware(version) {
@@ -101,6 +255,8 @@ async function reportFirmware(version) {
 function renderInfo(info) {
   if (!info) return;
   fwEl.textContent = info.firmware;
+  deviceOta = Boolean(info.ota) || supportsOta(info.firmware);
+  refreshFlashButtons();
   void reportFirmware(info.firmware);
   batteryEl.textContent =
     info.battery === BATT_UNKNOWN ? "unknown" : `${info.battery}%`;
@@ -115,6 +271,8 @@ function renderMeet(state) {
   const status =
     state && typeof state.status === "number" ? state.status : STATUS_WAIT;
   meetEl.textContent = statusName(status);
+  inCall = status === STATUS_LIVE || status === STATUS_MUTED;
+  refreshFlashButtons();
   cameraEl.textContent =
     state && state.cameraOn === true
       ? "on"
@@ -242,6 +400,9 @@ async function connectGatt(selected) {
     statusChar = null;
     infoChar = null;
     configChar = null;
+    gattService = null;
+    deviceOta = false;
+    refreshFlashButtons();
     clearDevice();
     setStatus(
       "Disconnected. Press the top PWR button if the fob slept, then Connect.",
@@ -249,10 +410,17 @@ async function connectGatt(selected) {
   });
   const server = await device.gatt.connect();
   const service = await server.getPrimaryService(SVC_UUID);
+  gattService = service;
   cmdChar = await service.getCharacteristic(CMD_UUID);
   statusChar = await service.getCharacteristic(STATUS_UUID);
   infoChar = await service.getCharacteristic(INFO_UUID);
   configChar = await service.getCharacteristic(CONFIG_UUID);
+  try {
+    await service.getCharacteristic(OTA_CTRL_UUID);
+    deviceOta = true;
+  } catch (_err) {
+    deviceOta = false;
+  }
   await cmdChar.startNotifications();
   cmdChar.addEventListener("characteristicvaluechanged", onCmd);
   if (infoChar.properties.notify) {
@@ -302,16 +470,33 @@ sleepForm.addEventListener("submit", async (event) => {
   }
 });
 
-chrome.runtime.onMessage.addListener((msg) => {
-  if (msg && msg.type === "meet-state") {
-    void syncFromMeet();
-  }
-});
+if (globalThis.chrome && chrome.runtime && chrome.runtime.onMessage) {
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg && msg.type === "meet-state") {
+      void syncFromMeet();
+    }
+  });
+}
 
 setInterval(() => {
   if (statusChar) void syncFromMeet();
   if (infoChar) void refreshInfo();
 }, 300);
 
+releaseEl.addEventListener("change", refreshFlashButtons);
+flashBleBtn.addEventListener("click", () => {
+  void runFlash("ble");
+});
+flashUsbBtn.addEventListener("click", () => {
+  void runFlash("usb");
+});
+flashBootBtn.addEventListener("click", () => {
+  void runFlash("boot");
+});
+
 clearDevice();
-void chrome.runtime.sendMessage({ type: "update-query" }).then(renderUpdate);
+refreshFlashButtons();
+void loadReleases();
+if (globalThis.chrome && chrome.runtime && chrome.runtime.sendMessage) {
+  void chrome.runtime.sendMessage({ type: "update-query" }).then(renderUpdate);
+}

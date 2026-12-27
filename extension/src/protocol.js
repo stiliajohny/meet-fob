@@ -5,6 +5,8 @@ export const CMD_UUID = "7e4d6565-7446-6f62-a001-000000000002";
 export const STATUS_UUID = "7e4d6565-7446-6f62-a001-000000000003";
 export const INFO_UUID = "7e4d6565-7446-6f62-a001-000000000004";
 export const CONFIG_UUID = "7e4d6565-7446-6f62-a001-000000000005";
+export const OTA_CTRL_UUID = "7e4d6565-7446-6f62-a001-000000000006";
+export const OTA_DATA_UUID = "7e4d6565-7446-6f62-a001-000000000007";
 
 export const CMD_MUTE_TAP = 0x01;
 export const CMD_CAMERA_TAP = 0x02;
@@ -28,6 +30,32 @@ export const BATT_UNKNOWN = 255;
 export const INFO_FLAG_CHARGING = 0x01;
 export const INFO_FLAG_USB = 0x02;
 export const INFO_FLAG_SLEEP_EN = 0x04;
+export const INFO_FLAG_OTA = 0x08;
+
+export const OTA_OP_HELLO = 0x00;
+export const OTA_OP_START = 0x01;
+export const OTA_OP_COMMIT = 0x02;
+export const OTA_OP_ABORT = 0x03;
+export const OTA_OP_DATA = 0x04;
+export const OTA_OP_STATUS = 0x10;
+
+export const OTA_STATE_IDLE = 0;
+export const OTA_STATE_READY = 1;
+export const OTA_STATE_WRITING = 2;
+export const OTA_STATE_VERIFY = 3;
+export const OTA_STATE_REBOOT = 4;
+export const OTA_STATE_ERROR = 5;
+
+export const OTA_SHA_LEN = 32;
+export const OTA_STATUS_LEN = 12;
+export const OTA_DATA_HDR = 4;
+export const CDC_MAGIC0 = 0xa5;
+export const CDC_MAGIC1 = 0x5a;
+export const CDC_HDR_LEN = 5;
+
+export const USB_VID = 0x303a;
+export const USB_PID_APP = 0x80f0;
+export const USB_PID_JTAG = 0x1001;
 
 export const SLEEP_ACTIVE = 0;
 export const SLEEP_DIM = 1;
@@ -129,7 +157,93 @@ export function unpackInfo(view) {
     charging: (flags & INFO_FLAG_CHARGING) !== 0,
     usb: (flags & INFO_FLAG_USB) !== 0,
     sleepEnabled: (flags & INFO_FLAG_SLEEP_EN) !== 0,
+    ota: (flags & INFO_FLAG_OTA) !== 0,
     stage,
     firmware: `${view.getUint8(4)}.${view.getUint8(5)}.${view.getUint8(6)}`,
   };
+}
+
+/** CRC-16/CCITT-FALSE matching the firmware CDC framer. */
+export function crc16(bytes) {
+  let crc = 0xffff;
+  for (const value of bytes) {
+    crc ^= value << 8;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+    }
+  }
+  return crc;
+}
+
+export function unpackOtaStatus(view) {
+  if (!view || view.byteLength < OTA_STATUS_LEN || view.getUint8(0) !== PROTO_VER) {
+    return null;
+  }
+  const state = view.getUint8(1);
+  if (state > OTA_STATE_ERROR) return null;
+  return {
+    state,
+    err: view.getUint8(2),
+    percent: view.getUint8(3),
+    received: view.getUint32(4, true),
+    size: view.getUint32(8, true),
+  };
+}
+
+export function packOtaStart(size, sha256) {
+  const bytes = new Uint8Array(5 + OTA_SHA_LEN);
+  bytes[0] = OTA_OP_START;
+  bytes[1] = size & 0xff;
+  bytes[2] = (size >> 8) & 0xff;
+  bytes[3] = (size >> 16) & 0xff;
+  bytes[4] = (size >> 24) & 0xff;
+  bytes.set(sha256, 5);
+  return bytes;
+}
+
+export function packOtaData(offset, chunk) {
+  const bytes = new Uint8Array(OTA_DATA_HDR + chunk.byteLength);
+  bytes[0] = offset & 0xff;
+  bytes[1] = (offset >> 8) & 0xff;
+  bytes[2] = (offset >> 16) & 0xff;
+  bytes[3] = (offset >> 24) & 0xff;
+  bytes.set(chunk, OTA_DATA_HDR);
+  return bytes;
+}
+
+export function packCdcFrame(type, payload = new Uint8Array()) {
+  const frame = new Uint8Array(CDC_HDR_LEN + payload.byteLength + 2);
+  frame[0] = CDC_MAGIC0;
+  frame[1] = CDC_MAGIC1;
+  frame[2] = type;
+  frame[3] = payload.byteLength & 0xff;
+  frame[4] = (payload.byteLength >> 8) & 0xff;
+  frame.set(payload, CDC_HDR_LEN);
+  const crc = crc16(frame.subarray(0, CDC_HDR_LEN + payload.byteLength));
+  frame[frame.length - 2] = crc & 0xff;
+  frame[frame.length - 1] = (crc >> 8) & 0xff;
+  return frame;
+}
+
+export function otaErrorText(err) {
+  switch (err) {
+    case 1:
+      return "Fob is already updating";
+    case 2:
+      return "Firmware image size is invalid";
+    case 3:
+      return "Firmware chunk offset mismatch";
+    case 4:
+      return "Fob could not write flash";
+    case 5:
+      return "Firmware hash mismatch";
+    case 6:
+      return "Fob rejected the new image";
+    case 7:
+      return "OTA was not ready for that step";
+    case 8:
+      return "OTA protocol error";
+    default:
+      return "OTA failed";
+  }
 }

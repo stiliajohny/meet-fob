@@ -5,6 +5,7 @@
 
 #include "meet_usb.h"
 
+#include "meet_cdc_ota.h"
 #include "meet_fob_protocol.h"
 
 #include "class/hid/hid_device.h"
@@ -252,5 +253,6 @@ void meet_usb_init(meet_usb_host_cb_t on_host) {
       .name = "mute_rel",
   };
   ESP_ERROR_CHECK(esp_timer_create(&rel, &s_mute_release));
+  meet_cdc_ota_start();
   ESP_LOGI(TAG, "TinyUSB CDC+HID ready");
 }

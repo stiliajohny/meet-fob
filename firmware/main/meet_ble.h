@@ -45,6 +45,9 @@ void meet_ble_advertise(void);
 /** Stop advertising and drop the helper link before deep sleep. */
 void meet_ble_stop(void);
 
+/** Notify the helper of the latest OTA status snapshot. */
+void meet_ble_publish_ota(const meet_fob_ota_status_t *status);
+
 #ifdef __cplusplus
 }
 #endif

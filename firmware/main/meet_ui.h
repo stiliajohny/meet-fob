@@ -29,6 +29,9 @@ void meet_ui_set_helper(bool connected);
 /** Show USB cable and BLE helper link icons. */
 void meet_ui_set_links(bool usb, bool ble);
 
+/** Show or hide the firmware-update overlay and percent complete. */
+void meet_ui_set_ota(bool active, uint8_t percent);
+
 #ifdef __cplusplus
 }
 #endif

@@ -23,9 +23,9 @@ Meet’s own Bluetooth Call control is ChromeOS-only. This fob uses custom BLE G
 Tagged builds are published on [GitHub Releases](https://github.com/stiliajohny/meet-fob/releases). Each release includes:
 
 - `version.json` — firmware version the Chrome helper checks
-- `meet-fob-firmware-<version>.zip` — bootloader, partition table, app, and flash notes
+- `meet-fob-firmware-<version>.zip` — bootloader, partition table, OTA data, app, and flash notes
 - `meet-fob-helper.zip` — Chrome helper
-- loose `.bin` files, including a merged `meet-fob-full.bin` when esptool can merge them
+- loose `.bin` files, including `ota_data_initial.bin` and a merged `meet-fob-full.bin` when esptool can merge them
 
 To publish a release, bump `VERSION`, `firmware/CMakeLists.txt` (`PROJECT_VER`), and `MEET_FOB_FW_*` in `protocol/meet_fob_protocol.h` to the same `major.minor.patch`, then tag `vX.Y.Z`.
 
@@ -51,9 +51,15 @@ A later flash cannot use `/dev/cu.usbmodem175C1`. Power the fob off, hold the bo
 1. Open `chrome://extensions`, enable Developer mode, Load unpacked, and select `extension/`.
 2. Click the Meet Fob toolbar icon. That opens the session tab.
 3. Click **Connect Meet Fob** and pick the device. Long-press the round screen if it is not advertising.
-4. Leave the session tab open while using BLE. The same page shows device info and sleep settings.
+4. Leave the session tab open while using BLE. The same page shows device info, sleep settings, and firmware install.
 
-The helper reads the fob firmware over BLE and compares it with the latest GitHub release. If a newer firmware is available, the toolbar icon shows a yellow exclamation mark and the session page links to the release.
+The helper reads the fob firmware over BLE and compares it with the latest GitHub release. If a newer firmware is available, the toolbar icon shows a yellow exclamation mark. The session page lists published GitHub releases and can install the selected image:
+
+- **Install over BLE** after the helper is connected. Needs firmware 1.2.0 or newer on the fob.
+- **Install over USB** while the fob is running. Chrome asks for the Meet Fob CDC port. Needs firmware 1.2.0 or newer.
+- **Flash BOOT mode** writes the merged `meet-fob-full.bin`. Power the fob off, hold the bottom **BOOT** button, power it on, then pick the download port. Use this for 1.1.0 devices, partition-table changes, and recovery.
+
+Flash is blocked during a Meet call. After a 1.1.0 fob is BOOT-flashed to 1.2.0 or newer, later updates can use BLE or running USB.
 
 Linux Chrome still treats Web Bluetooth as experimental. Enable `chrome://flags/#enable-experimental-web-platform-features`.
 

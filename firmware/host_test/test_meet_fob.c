@@ -5,6 +5,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "meet_arbiter.h"
 #include "meet_fob_protocol.h"
@@ -64,6 +65,39 @@ int main(void) {
   packed_info[3] = 9;
   expect(!meet_fob_info_unpack(packed_info, MEET_FOB_INFO_LEN, &unpacked_info),
          "bad stage rejected");
+
+  expect(meet_fob_ota_size_valid(1219120), "app size valid");
+  expect(!meet_fob_ota_size_valid(100), "tiny image rejected");
+  uint8_t start[MEET_FOB_OTA_START_LEN];
+  memset(start, 0, sizeof(start));
+  start[0] = MEET_FOB_OTA_OP_START;
+  start[1] = 0x70;
+  start[2] = 0x9a;
+  start[3] = 0x12;
+  uint32_t ota_size = 0;
+  uint8_t sha[MEET_FOB_OTA_SHA_LEN];
+  expect(
+      meet_fob_ota_start_unpack(start, MEET_FOB_OTA_START_LEN, &ota_size, sha),
+      "ota start unpack");
+  expect(ota_size == 0x00129a70u, "ota start size");
+  meet_fob_ota_status_t st = {
+      .state = MEET_FOB_OTA_STATE_WRITING,
+      .err = MEET_FOB_OTA_ERR_NONE,
+      .percent = 42,
+      .received = 1000,
+      .size = 2000,
+  };
+  uint8_t packed_st[MEET_FOB_OTA_STATUS_LEN];
+  meet_fob_ota_status_pack(&st, packed_st);
+  meet_fob_ota_status_t unpacked_st;
+  expect(meet_fob_ota_status_unpack(packed_st, MEET_FOB_OTA_STATUS_LEN,
+                                    &unpacked_st),
+         "ota status unpack");
+  expect(unpacked_st.percent == 42 && unpacked_st.received == 1000 &&
+             unpacked_st.size == 2000,
+         "ota status fields");
+  const uint8_t crc_src[] = {0xA5, 0x5A, 0x00, 0x00, 0x00};
+  expect(meet_fob_crc16(crc_src, 5) != 0, "cdc crc nonzero");
 
   meet_arbiter_t arb;
   meet_arbiter_reset(&arb);

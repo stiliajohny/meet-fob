@@ -6,6 +6,7 @@
 #include "meet_ble.h"
 
 #include "meet_fob_protocol.h"
+#include "meet_ota.h"
 
 #include <stddef.h>
 
@@ -30,6 +31,7 @@ static meet_ble_cfg_read_cb_t s_config_read_cb;
 static meet_ble_info_cb_t s_info_cb;
 static uint16_t s_cmd_handle;
 static uint16_t s_info_handle;
+static uint16_t s_ota_ctrl_handle;
 static uint16_t s_conn_handle = BLE_HS_CONN_HANDLE_NONE;
 static uint8_t s_own_addr_type;
 static uint8_t s_status = MEET_FOB_STATUS_WAIT;
@@ -52,6 +54,12 @@ static const ble_uuid128_t s_info_uuid =
                      0x46, 0x74, 0x65, 0x65, 0x4d, 0x7e);
 static const ble_uuid128_t s_config_uuid =
     BLE_UUID128_INIT(0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xa0, 0x62, 0x6f,
+                     0x46, 0x74, 0x65, 0x65, 0x4d, 0x7e);
+static const ble_uuid128_t s_ota_ctrl_uuid =
+    BLE_UUID128_INIT(0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xa0, 0x62, 0x6f,
+                     0x46, 0x74, 0x65, 0x65, 0x4d, 0x7e);
+static const ble_uuid128_t s_ota_data_uuid =
+    BLE_UUID128_INIT(0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xa0, 0x62, 0x6f,
                      0x46, 0x74, 0x65, 0x65, 0x4d, 0x7e);
 
 void ble_store_config_init(void);
@@ -95,6 +103,15 @@ static int meet_ble_gatt_access(uint16_t conn_handle, uint16_t attr_handle,
                  ? 0
                  : BLE_ATT_ERR_INSUFFICIENT_RES;
     }
+    if (ble_uuid_cmp(ctxt->chr->uuid, &s_ota_ctrl_uuid.u) == 0) {
+      meet_fob_ota_status_t st;
+      uint8_t payload[MEET_FOB_OTA_STATUS_LEN];
+      meet_ota_get_status(&st);
+      meet_fob_ota_status_pack(&st, payload);
+      return os_mbuf_append(ctxt->om, payload, sizeof(payload)) == 0
+                 ? 0
+                 : BLE_ATT_ERR_INSUFFICIENT_RES;
+    }
   }
 
   if (ctxt->op == BLE_GATT_ACCESS_OP_WRITE_CHR &&
@@ -114,6 +131,53 @@ static int meet_ble_gatt_access(uint16_t conn_handle, uint16_t attr_handle,
              (unsigned)s_camera);
     if (s_status_cb != NULL) {
       s_status_cb(s_status, s_camera);
+    }
+    return 0;
+  }
+
+  if (ctxt->op == BLE_GATT_ACCESS_OP_WRITE_CHR &&
+      ble_uuid_cmp(ctxt->chr->uuid, &s_ota_ctrl_uuid.u) == 0) {
+    uint8_t payload[MEET_FOB_OTA_START_LEN] = {0};
+    uint16_t len = 0;
+    const int rc =
+        ble_hs_mbuf_to_flat(ctxt->om, payload, sizeof(payload), &len);
+    if (rc != 0 || len < 1) {
+      return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+    }
+    if (payload[0] == MEET_FOB_OTA_OP_START) {
+      uint32_t size = 0;
+      uint8_t sha[MEET_FOB_OTA_SHA_LEN];
+      if (!meet_fob_ota_start_unpack(payload, len, &size, sha) ||
+          !meet_ota_start_async(size, sha)) {
+        return BLE_ATT_ERR_UNLIKELY;
+      }
+      return 0;
+    }
+    if (payload[0] == MEET_FOB_OTA_OP_COMMIT) {
+      return meet_ota_commit() ? 0 : BLE_ATT_ERR_UNLIKELY;
+    }
+    if (payload[0] == MEET_FOB_OTA_OP_ABORT) {
+      meet_ota_abort();
+      return 0;
+    }
+    return BLE_ATT_ERR_UNLIKELY;
+  }
+
+  if (ctxt->op == BLE_GATT_ACCESS_OP_WRITE_CHR &&
+      ble_uuid_cmp(ctxt->chr->uuid, &s_ota_data_uuid.u) == 0) {
+    uint8_t payload[MEET_FOB_OTA_DATA_HDR + 244];
+    uint16_t len = 0;
+    const int rc =
+        ble_hs_mbuf_to_flat(ctxt->om, payload, sizeof(payload), &len);
+    if (rc != 0 || len <= MEET_FOB_OTA_DATA_HDR) {
+      return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+    }
+    const uint32_t offset = (uint32_t)payload[0] | ((uint32_t)payload[1] << 8) |
+                            ((uint32_t)payload[2] << 16) |
+                            ((uint32_t)payload[3] << 24);
+    if (!meet_ota_write(offset, payload + MEET_FOB_OTA_DATA_HDR,
+                        (uint16_t)(len - MEET_FOB_OTA_DATA_HDR))) {
+      return BLE_ATT_ERR_UNLIKELY;
     }
     return 0;
   }
@@ -169,6 +233,18 @@ static const struct ble_gatt_svc_def s_gatt_svcs[] = {
                     .uuid = &s_config_uuid.u,
                     .access_cb = meet_ble_gatt_access,
                     .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_WRITE,
+                },
+                {
+                    .uuid = &s_ota_ctrl_uuid.u,
+                    .access_cb = meet_ble_gatt_access,
+                    .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_WRITE |
+                             BLE_GATT_CHR_F_NOTIFY,
+                    .val_handle = &s_ota_ctrl_handle,
+                },
+                {
+                    .uuid = &s_ota_data_uuid.u,
+                    .access_cb = meet_ble_gatt_access,
+                    .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_NO_RSP,
                 },
                 {0},
             },
@@ -255,6 +331,9 @@ static int meet_ble_gap_event(struct ble_gap_event *event, void *arg) {
   case BLE_GAP_EVENT_DISCONNECT:
     ESP_LOGI(TAG, "helper disconnected");
     s_conn_handle = BLE_HS_CONN_HANDLE_NONE;
+    if (meet_ota_active()) {
+      meet_ota_abort();
+    }
     if (s_conn_cb != NULL) {
       s_conn_cb(false);
     }
@@ -345,6 +424,22 @@ void meet_ble_publish_info(const uint8_t info[MEET_FOB_INFO_LEN]) {
   const int rc = ble_gatts_notify_custom(s_conn_handle, s_info_handle, om);
   if (rc != 0) {
     ESP_LOGW(TAG, "info notify rc=%d", rc);
+  }
+}
+
+void meet_ble_publish_ota(const meet_fob_ota_status_t *status) {
+  uint8_t payload[MEET_FOB_OTA_STATUS_LEN];
+  if (status == NULL || s_conn_handle == BLE_HS_CONN_HANDLE_NONE) {
+    return;
+  }
+  meet_fob_ota_status_pack(status, payload);
+  struct os_mbuf *om = ble_hs_mbuf_from_flat(payload, sizeof(payload));
+  if (om == NULL) {
+    return;
+  }
+  const int rc = ble_gatts_notify_custom(s_conn_handle, s_ota_ctrl_handle, om);
+  if (rc != 0) {
+    ESP_LOGW(TAG, "ota notify rc=%d", rc);
   }
 }
 

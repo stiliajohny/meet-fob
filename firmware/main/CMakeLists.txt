@@ -4,7 +4,9 @@ idf_component_register(
         "main.c"
         "meet_arbiter.c"
         "meet_ble.c"
+        "meet_cdc_ota.c"
         "meet_emoji.c"
+        "meet_ota.c"
         "meet_power.c"
         "meet_ui.c"
         "meet_usb.c"
@@ -12,6 +14,7 @@ idf_component_register(
         "."
         "../../protocol"
     REQUIRES
+        app_update
         bt
         driver
         esp_driver_gpio
@@ -19,6 +22,7 @@ idf_component_register(
         esp_timer
         esp_tinyusb
         freertos
+        mbedtls
         nvs_flash
         ws175c_bsp
 )

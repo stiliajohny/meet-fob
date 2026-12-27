@@ -47,6 +47,9 @@ static lv_obj_t *s_react_hint;
 static lv_obj_t *s_dots[MEET_PAGE_COUNT];
 static lv_obj_t *s_usb_icon;
 static lv_obj_t *s_ble_icon;
+static lv_obj_t *s_ota_overlay;
+static lv_obj_t *s_ota_state;
+static lv_obj_t *s_ota_sub;
 static uint8_t s_status = MEET_FOB_STATUS_WAIT;
 static uint8_t s_camera = MEET_FOB_CAM_UNKNOWN;
 static uint8_t s_page = MEET_PAGE_MUTE;
@@ -54,12 +57,17 @@ static bool s_helper;
 static bool s_usb_link;
 static bool s_ble_link;
 static bool s_long_fired;
+static bool s_ota_active;
+static uint8_t s_ota_percent;
 
 static bool meet_ui_in_call(void) {
   return s_status == MEET_FOB_STATUS_LIVE || s_status == MEET_FOB_STATUS_MUTED;
 }
 
 static void meet_ui_emit(uint8_t cmd) {
+  if (s_ota_active) {
+    return;
+  }
   if (s_on_cmd != NULL) {
     s_on_cmd(cmd);
   }
@@ -244,7 +252,7 @@ static void meet_ui_mute_event(lv_event_t *event) {
     return;
   }
   if (code == LV_EVENT_LONG_PRESSED) {
-    if (s_long_fired) {
+    if (s_long_fired || s_ota_active) {
       return;
     }
     s_long_fired = true;
@@ -527,6 +535,59 @@ static void meet_ui_build_dots(lv_obj_t *scr) {
   }
 }
 
+static void meet_ui_apply_ota_locked(void) {
+  if (s_ota_overlay == NULL) {
+    return;
+  }
+  if (!s_ota_active) {
+    lv_obj_add_flag(s_ota_overlay, LV_OBJ_FLAG_HIDDEN);
+    return;
+  }
+  lv_obj_clear_flag(s_ota_overlay, LV_OBJ_FLAG_HIDDEN);
+  lv_label_set_text(s_ota_state, "UPDATE");
+  lv_label_set_text_fmt(s_ota_sub, "%u%%", (unsigned)s_ota_percent);
+}
+
+static void meet_ui_build_ota(lv_obj_t *scr) {
+  s_ota_overlay = lv_obj_create(scr);
+  lv_obj_remove_style_all(s_ota_overlay);
+  lv_obj_set_size(s_ota_overlay, 466, 466);
+  lv_obj_set_style_bg_color(s_ota_overlay, lv_color_hex(0x1D6FD1), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(s_ota_overlay, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_clear_flag(s_ota_overlay, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_add_flag(s_ota_overlay, LV_OBJ_FLAG_FLOATING);
+  lv_obj_add_flag(s_ota_overlay, LV_OBJ_FLAG_HIDDEN);
+
+  lv_obj_t *safe = meet_ui_safe_column(s_ota_overlay);
+  lv_obj_t *link = lv_label_create(safe);
+  lv_label_set_text(link, "FIRMWARE");
+  lv_obj_set_style_text_font(link, &lv_font_montserrat_16, LV_PART_MAIN);
+  lv_obj_set_style_text_color(link, lv_color_hex(0xF3F8FF), LV_PART_MAIN);
+
+  lv_obj_t *center = lv_obj_create(safe);
+  lv_obj_remove_style_all(center);
+  lv_obj_set_size(center, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+  lv_obj_set_flex_flow(center, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_flex_align(center, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                        LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_row(center, 6, LV_PART_MAIN);
+  lv_obj_clear_flag(center, LV_OBJ_FLAG_CLICKABLE);
+
+  s_ota_state = lv_label_create(center);
+  lv_label_set_text(s_ota_state, "UPDATE");
+  lv_obj_set_style_text_font(s_ota_state, &lv_font_montserrat_48, LV_PART_MAIN);
+  lv_obj_set_style_text_color(s_ota_state, lv_color_hex(0xF3F8FF), LV_PART_MAIN);
+  s_ota_sub = lv_label_create(center);
+  lv_label_set_text(s_ota_sub, "0%");
+  lv_obj_set_style_text_font(s_ota_sub, &lv_font_montserrat_20, LV_PART_MAIN);
+  lv_obj_set_style_text_color(s_ota_sub, lv_color_hex(0xF3F8FF), LV_PART_MAIN);
+
+  lv_obj_t *hint = lv_label_create(safe);
+  lv_label_set_text(hint, "Keep the helper open");
+  lv_obj_set_style_text_font(hint, &lv_font_montserrat_16, LV_PART_MAIN);
+  lv_obj_set_style_text_color(hint, lv_color_hex(0xF3F8FF), LV_PART_MAIN);
+}
+
 static void meet_ui_build(void) {
   lv_obj_t *scr = lv_screen_active();
   lv_obj_remove_style_all(scr);
@@ -550,7 +611,9 @@ static void meet_ui_build(void) {
   meet_ui_build_reactions(s_react_tile);
   meet_ui_build_links(scr);
   meet_ui_build_dots(scr);
+  meet_ui_build_ota(scr);
   meet_ui_apply_locked(s_status);
+  meet_ui_apply_ota_locked();
 }
 
 static void meet_ui_task(void *param) {
@@ -622,6 +685,18 @@ void meet_ui_set_links(bool usb, bool ble) {
   }
   if (bsp_display_lock(200)) {
     meet_ui_apply_links_locked();
+    bsp_display_unlock();
+  }
+}
+
+void meet_ui_set_ota(bool active, uint8_t percent) {
+  s_ota_active = active;
+  s_ota_percent = percent > 100 ? 100 : percent;
+  if (s_ota_overlay == NULL) {
+    return;
+  }
+  if (bsp_display_lock(200)) {
+    meet_ui_apply_ota_locked();
     bsp_display_unlock();
   }
 }

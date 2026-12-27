@@ -39,6 +39,9 @@ bool meet_power_set_config(const meet_fob_sleep_config_t *cfg);
 /** Fill the BLE Info snapshot from PMIC, USB, and sleep state. */
 void meet_power_fill_info(meet_fob_info_t *info);
 
+/** Keep the panel awake and skip idle sleep while firmware is updating. */
+void meet_power_set_inhibit_sleep(bool inhibit);
+
 #ifdef __cplusplus
 }
 #endif

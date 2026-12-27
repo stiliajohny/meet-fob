@@ -102,9 +102,44 @@
         outline-offset: 2px;
       }
       button:disabled,
-      input:disabled {
+      input:disabled,
+      select:disabled {
         opacity: 0.5;
         cursor: not-allowed;
+      }
+      button.secondary {
+        background: var(--surface-2);
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+      button.secondary:hover {
+        background: #232b35;
+      }
+      button.secondary:active {
+        background: #161c23;
+      }
+      select {
+        min-height: 44px;
+        width: 100%;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface-2);
+        color: var(--text);
+        padding: 8px 12px;
+      }
+      select:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      progress {
+        width: 100%;
+        height: 8px;
+        accent-color: var(--primary);
       }
       #status {
         margin-top: 16px;
@@ -224,8 +259,31 @@
         <strong>Firmware update available.</strong>
         Device <span id="update-device">—</span> can move to
         <span id="update-latest">—</span>.
-        <a id="update-link" href="https://github.com/stiliajohny/meet-fob/releases/latest" target="_blank" rel="noreferrer">Open the release</a>
-        and flash over USB.
+        Choose a release below and install it from this page.
+      </section>
+
+      <section>
+        <h2>Firmware</h2>
+        <p class="hint">
+          Pick any published GitHub release. BLE and running USB need firmware
+          1.2.0 or newer on the fob. Version 1.1.0 needs one BOOT flash first.
+          Flash is blocked during a Meet call.
+        </p>
+        <label class="field" style="margin-top: 16px">
+          <span>GitHub release</span>
+          <select id="release"></select>
+        </label>
+        <div class="actions" style="margin-top: 16px">
+          <button id="flash-ble" type="button" disabled>Install over BLE</button>
+          <button id="flash-usb" type="button" class="secondary">
+            Install over USB
+          </button>
+          <button id="flash-boot" type="button" class="secondary">
+            Flash BOOT mode
+          </button>
+        </div>
+        <progress id="flash-progress" max="100" value="0" hidden></progress>
+        <div id="flash-status" class="error" role="status"></div>
       </section>
 
       <section>

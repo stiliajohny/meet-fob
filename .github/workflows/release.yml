@@ -59,6 +59,7 @@ jobs:
             dist/release/meet-fob-firmware-*.zip
             dist/release/firmware/bootloader.bin
             dist/release/firmware/partition-table.bin
+            dist/release/firmware/ota_data_initial.bin
             dist/release/firmware/esp32s3_meet_fob.bin
             dist/release/firmware/meet-fob-full.bin
         env:

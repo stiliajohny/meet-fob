@@ -40,6 +40,7 @@ static int64_t s_last_info_us;
 static bool s_wake_click_guard;
 static bool s_pwr_was_pressed;
 static volatile bool s_wake_req;
+static volatile bool s_inhibit_sleep;
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 
 static void meet_power_enter_deep_sleep(void);
@@ -190,7 +191,10 @@ static void meet_power_task(void *arg) {
       meet_power_wake_now();
     }
 
-    if (!s_cfg.enabled) {
+    if (!s_cfg.enabled || s_inhibit_sleep) {
+      if (s_inhibit_sleep) {
+        meet_power_mark_activity();
+      }
       if (s_stage != MEET_FOB_SLEEP_ACTIVE) {
         meet_power_apply_stage(MEET_FOB_SLEEP_ACTIVE);
         meet_power_publish_info();
@@ -311,7 +315,15 @@ void meet_power_fill_info(meet_fob_info_t *info) {
     info->flags |= MEET_FOB_INFO_FLAG_SLEEP_EN;
   }
   info->stage = s_stage;
+  info->flags |= MEET_FOB_INFO_FLAG_OTA;
   info->fw_major = MEET_FOB_FW_MAJOR;
   info->fw_minor = MEET_FOB_FW_MINOR;
   info->fw_patch = MEET_FOB_FW_PATCH;
+}
+
+void meet_power_set_inhibit_sleep(bool inhibit) {
+  s_inhibit_sleep = inhibit;
+  if (inhibit) {
+    meet_power_notify_activity();
+  }
 }
