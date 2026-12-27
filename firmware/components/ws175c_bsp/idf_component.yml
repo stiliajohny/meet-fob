@@ -4,9 +4,7 @@ dependencies:
     version: "~1.5"
     public: true
   esp_lcd_co5300: "*"
-  waveshare/esp_lcd_touch_cst9217:
-    version: "*"
-    override_path: ../waveshare__esp_lcd_touch_cst9217
+  waveshare/esp_lcd_touch_cst9217: "*"
   espressif/esp_lvgl_adapter:
     public: true
     version: "*"
