@@ -342,7 +342,7 @@ dependencies:
   waveshare/esp_lcd_touch_cst9217:
     dependencies: []
     source:
-      path: /Users/johnstilia/Documents/Projects/google-meet/firmware/components/waveshare__esp_lcd_touch_cst9217
+      path: components/waveshare__esp_lcd_touch_cst9217
       type: local
     version: 2.0.0
 direct_dependencies:
