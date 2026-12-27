@@ -14,6 +14,7 @@ import {
     OTA_STATE_ERROR,
     OTA_STATE_READY,
     OTA_STATE_REBOOT,
+    OTA_STATE_WRITING,
     crc16,
     otaErrorText,
     packCdcFrame,
@@ -22,7 +23,7 @@ import {
     unpackOtaStatus,
 } from "./protocol.js";
 
-const BLE_CHUNK = 180;
+const BLE_CHUNK = 100;
 const CDC_CHUNK = 512;
 
 function sleep(ms) {
@@ -57,8 +58,10 @@ export async function flashBle(service, image, sha256, onProgress) {
   const ctrl = await service.getCharacteristic(OTA_CTRL_UUID);
   const data = await service.getCharacteristic(OTA_DATA_UUID);
   let last = unpackOtaStatus(await ctrl.readValue());
+  let notifiedAt = 0;
   const onNotify = (event) => {
     last = unpackOtaStatus(event.target.value) || last;
+    notifiedAt = Date.now();
     if (onProgress && last) onProgress(last);
   };
   if (ctrl.properties.notify) {
@@ -66,9 +69,14 @@ export async function flashBle(service, image, sha256, onProgress) {
     ctrl.addEventListener("characteristicvaluechanged", onNotify);
   }
   const readStatus = async () => {
-    last = unpackOtaStatus(await ctrl.readValue()) || last;
+    if (!(last && Date.now() - notifiedAt < 250)) {
+      last = unpackOtaStatus(await ctrl.readValue()) || last;
+    }
     if (onProgress && last) onProgress(last);
     return last;
+  };
+  const writeChunk = async (payload) => {
+    await data.writeValue(payload);
   };
 
   try {
@@ -86,27 +94,14 @@ export async function flashBle(service, image, sha256, onProgress) {
         Math.min(offset + BLE_CHUNK, image.byteLength),
       );
       const payload = packOtaData(offset, chunk);
-      await data.writeValue(payload);
-      if (offset === 0 || offset + chunk.byteLength >= image.byteLength) {
-        await readStatus();
-      } else if (onProgress) {
-        onProgress({
-          state: 2,
-          err: 0,
-          percent: Math.floor(
-            ((offset + chunk.byteLength) * 100) / image.byteLength,
-          ),
-          received: offset + chunk.byteLength,
-          size: image.byteLength,
-        });
-      }
+      await writeChunk(payload);
+      await waitForStatus(
+        readStatus,
+        (status) => status.received >= offset + chunk.byteLength,
+        10000,
+        "BLE OTA write",
+      );
     }
-    await waitForStatus(
-      readStatus,
-      (status) => status.received === image.byteLength,
-      15000,
-      "BLE OTA write",
-    );
     await ctrl.writeValue(Uint8Array.of(OTA_OP_COMMIT));
     await waitForStatus(
       readStatus,

@@ -40,11 +40,20 @@ bool meet_ota_start_async(uint32_t size,
 /** Write the next sequential image bytes. */
 bool meet_ota_write(uint32_t offset, const uint8_t *data, uint16_t len);
 
+/** Queue the next image bytes and return immediately. */
+bool meet_ota_write_async(uint32_t offset, const uint8_t *data, uint16_t len);
+
 /** Verify SHA-256, set the boot slot, and reboot. */
 bool meet_ota_commit(void);
 
+/** Queue verify-and-reboot and return immediately. */
+bool meet_ota_commit_async(void);
+
 /** Drop an in-progress update and return to idle. */
 void meet_ota_abort(void);
+
+/** Ask the worker to abort without blocking the caller. */
+void meet_ota_request_abort(void);
 
 #ifdef __cplusplus
 }
