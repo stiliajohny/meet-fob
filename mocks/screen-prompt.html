@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>PROMPT</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 466px;
+        height: 466px;
+        background: #000;
+        overflow: hidden;
+      }
+      .device {
+        width: 466px;
+        height: 466px;
+        border-radius: 50%;
+        overflow: hidden;
+        position: relative;
+        background: #05070a;
+        color: #f4f7fb;
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+      }
+      .cube {
+        position: absolute;
+        left: 126px;
+        top: 86px;
+        width: 214px;
+        height: 196px;
+        border-radius: 52px;
+        background: #187a48;
+      }
+      .eye {
+        position: absolute;
+        top: 158px;
+        width: 82px;
+        height: 62px;
+        border-radius: 28px;
+        background: #7ee7ff;
+      }
+      .eye.left {
+        left: 142px;
+      }
+      .eye.right {
+        right: 142px;
+      }
+      .pupil {
+        position: absolute;
+        left: 29px;
+        top: 22px;
+        width: 24px;
+        height: 30px;
+        border-radius: 12px;
+        background: #0b3a44;
+      }
+      .ask {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 118px;
+        text-align: center;
+        font-size: 18px;
+      }
+      .row {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 58px;
+        display: flex;
+        justify-content: center;
+        gap: 16px;
+      }
+      .btn {
+        width: 120px;
+        height: 52px;
+        border-radius: 26px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+      }
+      .yes {
+        background: #0f9d58;
+      }
+      .no {
+        background: #3a4350;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="device">
+      <div class="cube"></div>
+      <div class="eye left"><div class="pupil"></div></div>
+      <div class="eye right"><div class="pupil"></div></div>
+      <div class="ask">Meet controls?</div>
+      <div class="row">
+        <div class="btn yes">Yes</div>
+        <div class="btn no">No</div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -140,6 +140,71 @@
         );
         color: #f3f8ff;
       }
+      .face {
+        background: #05070a;
+        color: #7ee7ff;
+      }
+      .sprite {
+        position: relative;
+        width: 150px;
+        height: 140px;
+      }
+      .cube {
+        position: absolute;
+        left: 16px;
+        top: 18px;
+        width: 118px;
+        height: 108px;
+        border-radius: 28px;
+        background: #187a48;
+      }
+      .eyes {
+        display: flex;
+        gap: 18px;
+        align-items: center;
+      }
+      .eye {
+        position: absolute;
+        top: 56px;
+        width: 36px;
+        height: 26px;
+        border-radius: 14px;
+        background: #7ee7ff;
+      }
+      .eye.left {
+        left: 36px;
+      }
+      .eye.right {
+        right: 36px;
+      }
+      .pupil {
+        position: absolute;
+        left: 12px;
+        top: 6px;
+        width: 12px;
+        height: 14px;
+        border-radius: 8px;
+        background: #0b3a44;
+      }
+      .prompt-actions {
+        display: flex;
+        gap: 10px;
+      }
+      .chip {
+        min-width: 72px;
+        padding: 8px 12px;
+        border-radius: 16px;
+        text-align: center;
+        font-size: 12px;
+        font-weight: 700;
+        color: #fff;
+      }
+      .chip.yes {
+        background: #0f9d58;
+      }
+      .chip.no {
+        background: #3a4350;
+      }
       .sub {
         font-size: 13px;
         opacity: 0.9;
@@ -150,11 +215,67 @@
     <header>
       <h1>Google Meet fob — 1.75C round screen mocks</h1>
       <p class="lead">
-        466×466 AMOLED. Content stays inside the inner circle. The whole disc is
-        the mute button.
+        466×466 AMOLED. Face mode is the idle screen. Meet controls appear after
+        you confirm a call.
       </p>
     </header>
     <div class="grid">
+      <figure>
+        <div class="device face">
+          <div class="safe">
+            <div class="center">
+              <div class="sprite">
+                <div class="cube"></div>
+                <div class="eye left"><div class="pupil"></div></div>
+                <div class="eye right"><div class="pupil"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption>
+          <strong>Face</strong>Default Luma idle animation while Meet controls
+          are off.
+        </figcaption>
+      </figure>
+
+      <figure>
+        <div class="device face">
+          <div class="safe">
+            <div class="center">
+              <div class="sprite">
+                <div class="cube"></div>
+                <div class="eye left"><div class="pupil"></div></div>
+                <div class="eye right"><div class="pupil"></div></div>
+              </div>
+            </div>
+            <div class="prompt-actions">
+              <div class="chip yes">Yes</div>
+              <div class="chip no">No</div>
+            </div>
+          </div>
+        </div>
+        <figcaption>
+          <strong>Prompt</strong>Shown on the fob when a Meet call is detected.
+        </figcaption>
+      </figure>
+
+      <figure>
+        <div class="device wait">
+          <div class="safe">
+            <div class="link">MEET</div>
+            <div class="center">
+              <div class="state">Call on</div>
+              <div class="chip yes">Switch</div>
+            </div>
+            <div class="hint">Swipe for faces</div>
+          </div>
+        </div>
+        <figcaption>
+          <strong>Meet swipe</strong>After No, swipe left to switch into Meet
+          controls later.
+        </figcaption>
+      </figure>
+
       <figure>
         <div class="device live">
           <div class="safe">

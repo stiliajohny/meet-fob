@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Meet Fob Helper",
-  "version": "1.2.1",
-  "description": "Connect the Meet Fob over BLE to mute, toggle camera, and send Meet reactions while the tab is in the background.",
+  "version": "1.3.0",
+  "description": "Connect the Meet Fob over BLE. Idle characters stay on until you confirm Meet controls for mute, camera, and reactions.",
   "permissions": [
     "alarms",
     "tabs",

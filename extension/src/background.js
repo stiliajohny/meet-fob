@@ -2,6 +2,9 @@
  * Routes Meet state and fob commands. GATT lives in session.html, not here.
  */
 import {
+  MODE_FACE,
+  MODE_MEET,
+  MODE_PROMPT,
   STATUS_LIVE,
   STATUS_MUTED,
   STATUS_WAIT,
@@ -26,6 +29,8 @@ const ICON_UPDATE = {
 
 let lastReleaseCheckMs = 0;
 let lastRelease = null;
+let meetCallActive = false;
+let meetDecision = null;
 
 async function meetTabs() {
   return chrome.tabs.query({ url: "https://meet.google.com/*" });
@@ -63,7 +68,57 @@ function payloadFromMeet(state) {
     ...state,
     status: statusFromMeet(state),
     camera: cameraKnown ? cameraByte(state.cameraOn) : null,
+    inCall: Boolean(state && state.inCall),
+    mode: currentMode(),
+    prompt: meetCallActive && meetDecision == null,
+    decision: meetDecision,
   };
+}
+
+/** Face until a call is confirmed, Prompt while asking, Meet after Yes. */
+function currentMode() {
+  if (!meetCallActive) return MODE_FACE;
+  if (meetDecision === "yes") return MODE_MEET;
+  if (meetDecision === "no") return MODE_FACE;
+  return MODE_PROMPT;
+}
+
+async function setMeetPrompt(show) {
+  const tabs = await meetTabs();
+  for (const tab of tabs) {
+    if (tab.id == null) continue;
+    try {
+      await chrome.tabs.sendMessage(tab.id, {
+        type: show ? "meet-prompt-show" : "meet-prompt-hide",
+      });
+    } catch (_err) {
+      /* Tab has no content script yet. */
+    }
+  }
+}
+
+/** Track call start/end and keep the Meet-tab prompt in sync. */
+async function noteMeetCall(state) {
+  const inCall = Boolean(state && state.inCall);
+  if (inCall && !meetCallActive) {
+    meetDecision = null;
+  }
+  if (!inCall) {
+    meetDecision = null;
+  }
+  meetCallActive = inCall;
+  await setMeetPrompt(meetCallActive && meetDecision == null);
+}
+
+async function answerMeetPrompt(yes) {
+  if (!meetCallActive) {
+    meetDecision = null;
+    await setMeetPrompt(false);
+    return payloadFromMeet(await queryMeet());
+  }
+  meetDecision = yes ? "yes" : "no";
+  await setMeetPrompt(false);
+  return payloadFromMeet(await queryMeet());
 }
 
 async function setBadge(status) {
@@ -168,11 +223,28 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     if (!msg || !msg.type) return;
     if (msg.type === "meet-state") {
+      await noteMeetCall(msg);
       const payload = payloadFromMeet(msg);
       if (typeof payload.status === "number") {
         await setBadge(payload.status);
       }
       sendResponse(payload);
+      return;
+    }
+    if (msg.type === "meet-prompt-yes" || msg.type === "fob-meet-yes") {
+      sendResponse(await answerMeetPrompt(true));
+      return;
+    }
+    if (msg.type === "meet-prompt-no" || msg.type === "fob-meet-no") {
+      sendResponse(await answerMeetPrompt(false));
+      return;
+    }
+    if (msg.type === "meet-prompt-reopen") {
+      if (meetCallActive) {
+        meetDecision = null;
+        await setMeetPrompt(true);
+      }
+      sendResponse(payloadFromMeet(await queryMeet()));
       return;
     }
     if (msg.type === "fob-mute-tap") {
@@ -199,7 +271,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return;
     }
     if (msg.type === "helper-query") {
-      const payload = payloadFromMeet(await queryMeet());
+      const meet = await queryMeet();
+      await noteMeetCall(meet);
+      const payload = payloadFromMeet(meet);
       if (typeof payload.status === "number") {
         await setBadge(payload.status);
       }

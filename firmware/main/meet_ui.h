@@ -32,6 +32,12 @@ void meet_ui_set_links(bool usb, bool ble);
 /** Show or hide the firmware-update overlay and percent complete. */
 void meet_ui_set_ota(bool active, uint8_t percent);
 
+/** Apply Face / Prompt / Meet on the round screen. */
+void meet_ui_set_mode(uint8_t mode);
+
+/** Draw Luma, Mochi, or Bit while Face or Prompt is showing. */
+void meet_ui_set_character(uint8_t character);
+
 #ifdef __cplusplus
 }
 #endif

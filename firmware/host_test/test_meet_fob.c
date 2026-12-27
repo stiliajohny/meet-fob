@@ -25,10 +25,35 @@ int main(void) {
   expect(!meet_fob_status_valid(0x04), "unknown status rejected");
   expect(meet_fob_cmd_mute_tap() == MEET_FOB_CMD_MUTE_TAP, "mute tap byte");
   expect(meet_fob_cmd_valid(MEET_FOB_CMD_CAMERA_TAP), "camera cmd");
+  expect(meet_fob_cmd_valid(MEET_FOB_CMD_MEET_YES), "meet yes cmd");
+  expect(meet_fob_cmd_valid(MEET_FOB_CMD_MEET_NO), "meet no cmd");
   expect(meet_fob_cmd_react(0) == MEET_FOB_CMD_REACT_BASE, "react base");
   expect(meet_fob_cmd_valid(meet_fob_cmd_react(8)), "last react");
   expect(!meet_fob_cmd_valid(0x19), "unknown cmd rejected");
   expect(meet_fob_camera_valid(MEET_FOB_CAM_OFF), "camera off valid");
+  expect(meet_fob_mode_valid(MEET_FOB_MODE_PROMPT), "prompt mode valid");
+  expect(!meet_fob_mode_valid(0x03), "unknown mode rejected");
+  expect(meet_fob_character_valid(MEET_FOB_CHAR_BIT), "bit valid");
+  expect(!meet_fob_character_valid(0x03), "unknown character rejected");
+
+  meet_fob_status_pkt_t pkt;
+  const uint8_t legacy[] = {MEET_FOB_STATUS_LIVE, MEET_FOB_CAM_ON};
+  expect(meet_fob_status_unpack(legacy, 2, &pkt), "legacy status unpack");
+  expect(pkt.status == MEET_FOB_STATUS_LIVE && pkt.mode == MEET_FOB_MODE_FACE &&
+             pkt.character == MEET_FOB_CHAR_LUMA,
+         "legacy maps to face");
+  const uint8_t full[] = {MEET_FOB_STATUS_MUTED, MEET_FOB_CAM_OFF,
+                          MEET_FOB_MODE_PROMPT, MEET_FOB_CHAR_MOCHI};
+  expect(meet_fob_status_unpack(full, 4, &pkt), "full status unpack");
+  expect(pkt.mode == MEET_FOB_MODE_PROMPT &&
+             pkt.character == MEET_FOB_CHAR_MOCHI,
+         "full status fields");
+  uint8_t packed_status[MEET_FOB_STATUS_LEN];
+  meet_fob_status_pack(&pkt, packed_status);
+  expect(packed_status[2] == MEET_FOB_MODE_PROMPT, "status pack mode");
+  const uint8_t bad_mode[] = {MEET_FOB_STATUS_WAIT, MEET_FOB_CAM_UNKNOWN, 0x09,
+                              MEET_FOB_CHAR_LUMA};
+  expect(!meet_fob_status_unpack(bad_mode, 4, &pkt), "bad mode rejected");
 
   meet_fob_sleep_config_t cfg;
   meet_fob_sleep_config_default(&cfg);
@@ -111,12 +136,24 @@ int main(void) {
   arb.ble_connected = true;
   arb.ble_status = MEET_FOB_STATUS_LIVE;
   arb.pairing = false;
+  expect(meet_arbiter_ui_mode(&arb) == MEET_FOB_MODE_FACE, "face until confirm");
+  expect(meet_arbiter_link(&arb) == MEET_LINK_NONE, "face ignores BLE call");
+  expect(!meet_arbiter_tap_ble(&arb), "face ignores tap");
+  expect(meet_arbiter_ui_status(&arb) == MEET_FOB_STATUS_LIVE,
+         "face still reports LIVE for swipe");
+
+  arb.ble_mode = MEET_FOB_MODE_MEET;
   expect(meet_arbiter_link(&arb) == MEET_LINK_BLE, "BLE link");
   expect(meet_arbiter_tap_ble(&arb), "BLE tap");
   expect(meet_arbiter_ui_status(&arb) == MEET_FOB_STATUS_LIVE, "BLE LIVE");
+  expect(meet_arbiter_ui_mode(&arb) == MEET_FOB_MODE_MEET, "meet mode");
 
   arb.usb_offhook = true;
   arb.usb_muted = true;
+  arb.ble_mode = MEET_FOB_MODE_FACE;
+  expect(meet_arbiter_link(&arb) == MEET_LINK_NONE, "USB gated until confirm");
+  expect(!meet_arbiter_tap_usb(&arb), "USB tap gated");
+  arb.ble_mode = MEET_FOB_MODE_MEET;
   expect(meet_arbiter_link(&arb) == MEET_LINK_USB, "USB wins over BLE");
   expect(meet_arbiter_tap_usb(&arb) && !meet_arbiter_tap_ble(&arb),
          "USB tap only");

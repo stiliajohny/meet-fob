@@ -38,6 +38,10 @@ static void meet_refresh_ui(void) {
   meet_ui_set_camera(meet_arbiter_camera(&s_arb));
   meet_ui_set_helper(s_arb.ble_connected);
   meet_ui_set_links(meet_usb_ready(), s_arb.ble_connected);
+  if (s_arb.ble_connected) {
+    meet_ui_set_character(s_arb.ble_character);
+  }
+  meet_ui_set_mode(meet_arbiter_ui_mode(&s_arb));
 }
 
 static void meet_on_usb_mount(void) { meet_refresh_ui(); }
@@ -52,9 +56,13 @@ static void meet_on_usb_host(bool offhook, bool muted) {
   meet_refresh_ui();
 }
 
-static void meet_on_ble_status(uint8_t status, uint8_t camera) {
+static void meet_on_ble_status(uint8_t status, uint8_t camera, uint8_t mode,
+                               uint8_t character) {
   s_arb.ble_status = status;
   s_arb.ble_camera = camera;
+  s_arb.ble_mode = meet_fob_mode_valid(mode) ? mode : MEET_FOB_MODE_FACE;
+  s_arb.ble_character =
+      meet_fob_character_valid(character) ? character : MEET_FOB_CHAR_LUMA;
   if (status != MEET_FOB_STATUS_PAIRING) {
     s_arb.pairing = false;
   }
@@ -65,14 +73,23 @@ static void meet_on_ble_conn(bool connected) {
   s_arb.ble_connected = connected;
   if (!connected) {
     s_arb.ble_camera = MEET_FOB_CAM_UNKNOWN;
-    if (!s_arb.usb_offhook) {
-      s_arb.ble_status = MEET_FOB_STATUS_WAIT;
-    }
+    s_arb.ble_mode = MEET_FOB_MODE_FACE;
+    s_arb.ble_status = MEET_FOB_STATUS_WAIT;
   }
   meet_refresh_ui();
 }
 
 static void meet_on_cmd(uint8_t cmd) {
+  if (cmd == MEET_FOB_CMD_MEET_YES || cmd == MEET_FOB_CMD_MEET_NO) {
+    if (!s_arb.ble_connected) {
+      ESP_LOGI(TAG, "Meet prompt ignored (no BLE helper)");
+      return;
+    }
+    ESP_LOGI(TAG, "Meet prompt cmd 0x%02x", cmd);
+    meet_ble_notify_cmd(cmd);
+    return;
+  }
+
   if (cmd == MEET_FOB_CMD_MUTE_TAP) {
     if (meet_arbiter_tap_usb(&s_arb)) {
       ESP_LOGI(TAG, "tap -> USB mute pulse");
@@ -97,7 +114,7 @@ static void meet_on_cmd(uint8_t cmd) {
 }
 
 static void meet_on_long(void) {
-  if (s_arb.usb_offhook) {
+  if (s_arb.usb_offhook && s_arb.ble_mode == MEET_FOB_MODE_MEET) {
     return;
   }
   s_arb.pairing = true;

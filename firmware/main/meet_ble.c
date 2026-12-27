@@ -17,6 +17,7 @@
 #include "host/ble_hs.h"
 #include "host/ble_uuid.h"
 #include "host/util/util.h"
+#include "nimble/nimble_npl.h"
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
 #include "services/gap/ble_svc_gap.h"
@@ -36,8 +37,13 @@ static uint16_t s_conn_handle = BLE_HS_CONN_HANDLE_NONE;
 static uint8_t s_own_addr_type;
 static uint8_t s_status = MEET_FOB_STATUS_WAIT;
 static uint8_t s_camera = MEET_FOB_CAM_UNKNOWN;
+static uint8_t s_mode = MEET_FOB_MODE_FACE;
+static uint8_t s_character = MEET_FOB_CHAR_LUMA;
 static uint8_t s_info[MEET_FOB_INFO_LEN];
 static bool s_stopping;
+static struct ble_npl_event s_ota_ev;
+static meet_fob_ota_status_t s_ota_status;
+static bool s_ota_ev_ready;
 
 /* NimBLE stores 128-bit UUIDs little-endian. */
 static const ble_uuid128_t s_svc_uuid =
@@ -73,7 +79,15 @@ static int meet_ble_gatt_access(uint16_t conn_handle, uint16_t attr_handle,
 
   if (ctxt->op == BLE_GATT_ACCESS_OP_READ_CHR) {
     if (ble_uuid_cmp(ctxt->chr->uuid, &s_status_uuid.u) == 0) {
-      return os_mbuf_append(ctxt->om, &s_status, sizeof(s_status)) == 0
+      uint8_t packed[MEET_FOB_STATUS_LEN];
+      meet_fob_status_pkt_t pkt = {
+          .status = s_status,
+          .camera = s_camera,
+          .mode = s_mode,
+          .character = s_character,
+      };
+      meet_fob_status_pack(&pkt, packed);
+      return os_mbuf_append(ctxt->om, packed, sizeof(packed)) == 0
                  ? 0
                  : BLE_ATT_ERR_INSUFFICIENT_RES;
     }
@@ -116,21 +130,26 @@ static int meet_ble_gatt_access(uint16_t conn_handle, uint16_t attr_handle,
 
   if (ctxt->op == BLE_GATT_ACCESS_OP_WRITE_CHR &&
       ble_uuid_cmp(ctxt->chr->uuid, &s_status_uuid.u) == 0) {
-    uint8_t payload[2] = {MEET_FOB_STATUS_WAIT, MEET_FOB_CAM_UNKNOWN};
+    uint8_t payload[MEET_FOB_STATUS_LEN] = {MEET_FOB_STATUS_WAIT,
+                                           MEET_FOB_CAM_UNKNOWN,
+                                           MEET_FOB_MODE_FACE,
+                                           MEET_FOB_CHAR_LUMA};
     uint16_t len = 0;
+    meet_fob_status_pkt_t pkt;
     const int rc =
         ble_hs_mbuf_to_flat(ctxt->om, payload, sizeof(payload), &len);
-    if (rc != 0 || len < 1 || !meet_fob_status_valid(payload[0])) {
+    if (rc != 0 || !meet_fob_status_unpack(payload, len, &pkt)) {
       return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
     }
-    s_status = payload[0];
-    s_camera = (len >= 2 && meet_fob_camera_valid(payload[1]))
-                   ? payload[1]
-                   : MEET_FOB_CAM_UNKNOWN;
-    ESP_LOGI(TAG, "helper status %u camera %u", (unsigned)s_status,
-             (unsigned)s_camera);
+    s_status = pkt.status;
+    s_camera = pkt.camera;
+    s_mode = pkt.mode;
+    s_character = pkt.character;
+    ESP_LOGI(TAG, "helper status %u camera %u mode %u character %u",
+             (unsigned)s_status, (unsigned)s_camera, (unsigned)s_mode,
+             (unsigned)s_character);
     if (s_status_cb != NULL) {
-      s_status_cb(s_status, s_camera);
+      s_status_cb(s_status, s_camera, s_mode, s_character);
     }
     return 0;
   }
@@ -148,16 +167,16 @@ static int meet_ble_gatt_access(uint16_t conn_handle, uint16_t attr_handle,
       uint32_t size = 0;
       uint8_t sha[MEET_FOB_OTA_SHA_LEN];
       if (!meet_fob_ota_start_unpack(payload, len, &size, sha) ||
-          !meet_ota_start_async(size, sha)) {
+          !meet_ota_start(size, sha)) {
         return BLE_ATT_ERR_UNLIKELY;
       }
       return 0;
     }
     if (payload[0] == MEET_FOB_OTA_OP_COMMIT) {
-      return meet_ota_commit() ? 0 : BLE_ATT_ERR_UNLIKELY;
+      return meet_ota_commit_async() ? 0 : BLE_ATT_ERR_UNLIKELY;
     }
     if (payload[0] == MEET_FOB_OTA_OP_ABORT) {
-      meet_ota_abort();
+      meet_ota_request_abort();
       return 0;
     }
     return BLE_ATT_ERR_UNLIKELY;
@@ -175,8 +194,8 @@ static int meet_ble_gatt_access(uint16_t conn_handle, uint16_t attr_handle,
     const uint32_t offset = (uint32_t)payload[0] | ((uint32_t)payload[1] << 8) |
                             ((uint32_t)payload[2] << 16) |
                             ((uint32_t)payload[3] << 24);
-    if (!meet_ota_write(offset, payload + MEET_FOB_OTA_DATA_HDR,
-                        (uint16_t)(len - MEET_FOB_OTA_DATA_HDR))) {
+    if (!meet_ota_write_async(offset, payload + MEET_FOB_OTA_DATA_HDR,
+                              (uint16_t)(len - MEET_FOB_OTA_DATA_HDR))) {
       return BLE_ATT_ERR_UNLIKELY;
     }
     return 0;
@@ -292,7 +311,7 @@ static void meet_ble_speed_up(uint16_t conn_handle) {
       .itvl_min = 12, /* 15 ms */
       .itvl_max = 24, /* 30 ms */
       .latency = 0,
-      .supervision_timeout = 400,
+      .supervision_timeout = 600,
       .min_ce_len = 0,
       .max_ce_len = 0,
   };
@@ -332,7 +351,7 @@ static int meet_ble_gap_event(struct ble_gap_event *event, void *arg) {
     ESP_LOGI(TAG, "helper disconnected");
     s_conn_handle = BLE_HS_CONN_HANDLE_NONE;
     if (meet_ota_active()) {
-      meet_ota_abort();
+      meet_ota_request_abort();
     }
     if (s_conn_cb != NULL) {
       s_conn_cb(false);
@@ -427,12 +446,12 @@ void meet_ble_publish_info(const uint8_t info[MEET_FOB_INFO_LEN]) {
   }
 }
 
-void meet_ble_publish_ota(const meet_fob_ota_status_t *status) {
+static void meet_ble_send_ota_notify(void) {
   uint8_t payload[MEET_FOB_OTA_STATUS_LEN];
-  if (status == NULL || s_conn_handle == BLE_HS_CONN_HANDLE_NONE) {
+  if (s_conn_handle == BLE_HS_CONN_HANDLE_NONE) {
     return;
   }
-  meet_fob_ota_status_pack(status, payload);
+  meet_fob_ota_status_pack(&s_ota_status, payload);
   struct os_mbuf *om = ble_hs_mbuf_from_flat(payload, sizeof(payload));
   if (om == NULL) {
     return;
@@ -441,6 +460,19 @@ void meet_ble_publish_ota(const meet_fob_ota_status_t *status) {
   if (rc != 0) {
     ESP_LOGW(TAG, "ota notify rc=%d", rc);
   }
+}
+
+static void meet_ble_ota_ev(struct ble_npl_event *ev) {
+  (void)ev;
+  meet_ble_send_ota_notify();
+}
+
+void meet_ble_publish_ota(const meet_fob_ota_status_t *status) {
+  if (status == NULL || !s_ota_ev_ready) {
+    return;
+  }
+  s_ota_status = *status;
+  ble_npl_eventq_put(nimble_port_get_dflt_eventq(), &s_ota_ev);
 }
 
 void meet_ble_stop(void) {
@@ -481,5 +513,7 @@ void meet_ble_init(meet_ble_status_cb_t on_status, meet_ble_conn_cb_t on_conn) {
                       ? ESP_OK
                       : ESP_FAIL);
   ble_store_config_init();
+  ble_npl_event_init(&s_ota_ev, meet_ble_ota_ev, NULL);
+  s_ota_ev_ready = true;
   nimble_port_freertos_init(meet_ble_host_task);
 }

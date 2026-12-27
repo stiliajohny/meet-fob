@@ -10,6 +10,8 @@ export const OTA_DATA_UUID = "7e4d6565-7446-6f62-a001-000000000007";
 
 export const CMD_MUTE_TAP = 0x01;
 export const CMD_CAMERA_TAP = 0x02;
+export const CMD_MEET_YES = 0x03;
+export const CMD_MEET_NO = 0x04;
 export const CMD_REACT_BASE = 0x10;
 export const REACT_COUNT = 9;
 
@@ -21,6 +23,21 @@ export const STATUS_PAIRING = 0x03;
 export const CAM_UNKNOWN = 0x00;
 export const CAM_ON = 0x01;
 export const CAM_OFF = 0x02;
+
+export const STATUS_LEN = 4;
+export const MODE_FACE = 0x00;
+export const MODE_PROMPT = 0x01;
+export const MODE_MEET = 0x02;
+
+export const CHAR_LUMA = 0x00;
+export const CHAR_MOCHI = 0x01;
+export const CHAR_BIT = 0x02;
+
+export const CHARACTERS = [
+  { id: CHAR_LUMA, key: "luma", name: "Luma" },
+  { id: CHAR_MOCHI, key: "mochi", name: "Mochi" },
+  { id: CHAR_BIT, key: "bit", name: "Bit" },
+];
 
 export const PROTO_VER = 1;
 export const INFO_LEN = 8;
@@ -79,6 +96,39 @@ export function cameraByte(cameraOn) {
   if (cameraOn === true) return CAM_ON;
   if (cameraOn === false) return CAM_OFF;
   return CAM_UNKNOWN;
+}
+
+export function modeValid(mode) {
+  return mode === MODE_FACE || mode === MODE_PROMPT || mode === MODE_MEET;
+}
+
+export function characterValid(character) {
+  return (
+    character === CHAR_LUMA ||
+    character === CHAR_MOCHI ||
+    character === CHAR_BIT
+  );
+}
+
+export function characterId(value) {
+  if (typeof value === "number" && characterValid(value)) return value;
+  const key = String(value || "").toLowerCase();
+  const found = CHARACTERS.find((item) => item.key === key);
+  return found ? found.id : CHAR_LUMA;
+}
+
+export function characterName(id) {
+  const found = CHARACTERS.find((item) => item.id === characterId(id));
+  return found ? found.name : "Luma";
+}
+
+export function packStatus(status, camera, mode, character) {
+  return Uint8Array.of(
+    typeof status === "number" ? status : STATUS_WAIT,
+    typeof camera === "number" ? camera : CAM_UNKNOWN,
+    modeValid(mode) ? mode : MODE_FACE,
+    characterValid(character) ? character : CHAR_LUMA,
+  );
 }
 
 export function statusName(status) {

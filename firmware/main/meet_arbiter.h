@@ -25,17 +25,22 @@ typedef struct {
   bool ble_connected;
   uint8_t ble_status;
   uint8_t ble_camera;
+  uint8_t ble_mode;
+  uint8_t ble_character;
   bool pairing;
 } meet_arbiter_t;
 
 /** Reset arbiter fields to WAIT. */
 void meet_arbiter_reset(meet_arbiter_t *arb);
 
-/** USB Meet Call control wins whenever the host reports Off-Hook. */
+/** USB Meet Call control wins after Meet mode is confirmed. */
 meet_link_t meet_arbiter_link(const meet_arbiter_t *arb);
 
 /** Round-screen state from USB, BLE, or pairing. */
 uint8_t meet_arbiter_ui_status(const meet_arbiter_t *arb);
+
+/** Face / Prompt / Meet from the helper. Pairing stays on Meet chrome. */
+uint8_t meet_arbiter_ui_mode(const meet_arbiter_t *arb);
 
 /** True when a tap should emit a USB telephony mute pulse. */
 bool meet_arbiter_tap_usb(const meet_arbiter_t *arb);

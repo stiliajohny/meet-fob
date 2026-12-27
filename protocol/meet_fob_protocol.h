@@ -26,6 +26,8 @@ extern "C" {
 
 #define MEET_FOB_CMD_MUTE_TAP 0x01u
 #define MEET_FOB_CMD_CAMERA_TAP 0x02u
+#define MEET_FOB_CMD_MEET_YES 0x03u
+#define MEET_FOB_CMD_MEET_NO 0x04u
 #define MEET_FOB_CMD_REACT_BASE 0x10u
 #define MEET_FOB_REACT_COUNT 9u
 
@@ -37,6 +39,17 @@ extern "C" {
 #define MEET_FOB_CAM_UNKNOWN 0x00u
 #define MEET_FOB_CAM_ON 0x01u
 #define MEET_FOB_CAM_OFF 0x02u
+
+#define MEET_FOB_STATUS_LEN 4u
+#define MEET_FOB_STATUS_LEN_LEGACY 2u
+
+#define MEET_FOB_MODE_FACE 0x00u
+#define MEET_FOB_MODE_PROMPT 0x01u
+#define MEET_FOB_MODE_MEET 0x02u
+
+#define MEET_FOB_CHAR_LUMA 0x00u
+#define MEET_FOB_CHAR_MOCHI 0x01u
+#define MEET_FOB_CHAR_BIT 0x02u
 
 #define MEET_FOB_USB_VID 0x303Au
 #define MEET_FOB_USB_PID 0x80F0u
@@ -65,8 +78,8 @@ extern "C" {
 #define MEET_FOB_DEEP_DEFAULT_S 120u
 
 #define MEET_FOB_FW_MAJOR 1u
-#define MEET_FOB_FW_MINOR 2u
-#define MEET_FOB_FW_PATCH 1u
+#define MEET_FOB_FW_MINOR 3u
+#define MEET_FOB_FW_PATCH 0u
 
 #define MEET_FOB_OTA_OP_HELLO 0x00u
 #define MEET_FOB_OTA_OP_START 0x01u
@@ -132,6 +145,14 @@ typedef struct {
   uint16_t deep_s;
 } meet_fob_sleep_config_t;
 
+/** Helper-to-fob status write: call state, camera, UI mode, character. */
+typedef struct {
+  uint8_t status;
+  uint8_t camera;
+  uint8_t mode;
+  uint8_t character;
+} meet_fob_status_pkt_t;
+
 /** True when @p status is a known helper/UI status byte. */
 static inline bool meet_fob_status_valid(uint8_t status) {
   return status <= MEET_FOB_STATUS_PAIRING;
@@ -142,13 +163,68 @@ static inline bool meet_fob_camera_valid(uint8_t camera) {
   return camera <= MEET_FOB_CAM_OFF;
 }
 
+/** True when @p mode is Face, Prompt, or Meet. */
+static inline bool meet_fob_mode_valid(uint8_t mode) {
+  return mode <= MEET_FOB_MODE_MEET;
+}
+
+/** True when @p character is Luma, Mochi, or Bit. */
+static inline bool meet_fob_character_valid(uint8_t character) {
+  return character <= MEET_FOB_CHAR_BIT;
+}
+
+/** True when the helper reports LIVE or MUTED. */
+static inline bool meet_fob_status_in_call(uint8_t status) {
+  return status == MEET_FOB_STATUS_LIVE || status == MEET_FOB_STATUS_MUTED;
+}
+
 /** True when @p cmd is a helper action the fob can notify. */
 static inline bool meet_fob_cmd_valid(uint8_t cmd) {
-  if (cmd == MEET_FOB_CMD_MUTE_TAP || cmd == MEET_FOB_CMD_CAMERA_TAP) {
+  if (cmd == MEET_FOB_CMD_MUTE_TAP || cmd == MEET_FOB_CMD_CAMERA_TAP ||
+      cmd == MEET_FOB_CMD_MEET_YES || cmd == MEET_FOB_CMD_MEET_NO) {
     return true;
   }
   return cmd >= MEET_FOB_CMD_REACT_BASE &&
          cmd < (uint8_t)(MEET_FOB_CMD_REACT_BASE + MEET_FOB_REACT_COUNT);
+}
+
+/**
+ * Unpack a status write. One- or two-byte payloads stay valid and map to
+ * Face mode with Luma. Four-byte payloads carry mode and character.
+ */
+static inline bool meet_fob_status_unpack(const uint8_t *in, uint16_t len,
+                                          meet_fob_status_pkt_t *out) {
+  if (in == NULL || out == NULL || len < 1 || !meet_fob_status_valid(in[0])) {
+    return false;
+  }
+  out->status = in[0];
+  out->camera = (len >= 2 && meet_fob_camera_valid(in[1]))
+                    ? in[1]
+                    : MEET_FOB_CAM_UNKNOWN;
+  if (len >= MEET_FOB_STATUS_LEN) {
+    if (!meet_fob_mode_valid(in[2]) || !meet_fob_character_valid(in[3])) {
+      return false;
+    }
+    out->mode = in[2];
+    out->character = in[3];
+    return true;
+  }
+  out->mode = MEET_FOB_MODE_FACE;
+  out->character = MEET_FOB_CHAR_LUMA;
+  return true;
+}
+
+/** Pack a 4-byte status payload. */
+static inline void meet_fob_status_pack(const meet_fob_status_pkt_t *pkt,
+                                        uint8_t out[MEET_FOB_STATUS_LEN]) {
+  memset(out, 0, MEET_FOB_STATUS_LEN);
+  if (pkt == NULL) {
+    return;
+  }
+  out[0] = pkt->status;
+  out[1] = pkt->camera;
+  out[2] = pkt->mode;
+  out[3] = pkt->character;
 }
 
 /** Encode a one-byte mute-tap command. */

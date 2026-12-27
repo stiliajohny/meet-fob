@@ -240,8 +240,71 @@
     return snapshot();
   }
 
+  const PROMPT_ID = "meet-fob-prompt";
+
+  function hidePrompt() {
+    const existing = document.getElementById(PROMPT_ID);
+    if (existing) existing.remove();
+  }
+
+  function showPrompt() {
+    if (document.getElementById(PROMPT_ID)) return;
+    const banner = document.createElement("div");
+    banner.id = PROMPT_ID;
+    banner.setAttribute("role", "dialog");
+    banner.setAttribute("aria-label", "Meet Fob controls");
+    banner.style.cssText = [
+      "position:fixed",
+      "z-index:2147483647",
+      "left:50%",
+      "bottom:24px",
+      "transform:translateX(-50%)",
+      "display:flex",
+      "gap:12px",
+      "align-items:center",
+      "padding:12px 16px",
+      "border-radius:16px",
+      "background:#14181e",
+      "color:#f4f7fb",
+      "font:650 14px/1.4 Avenir Next,Segoe UI,sans-serif",
+      "box-shadow:0 12px 32px rgba(0,0,0,.35)",
+    ].join(";");
+    const text = document.createElement("span");
+    text.textContent = "Switch Meet Fob to Google Meet controls?";
+    const yes = document.createElement("button");
+    yes.type = "button";
+    yes.textContent = "Yes";
+    yes.style.cssText =
+      "min-height:36px;border:0;border-radius:10px;padding:8px 14px;background:#0f9d58;color:#fff;font:inherit;cursor:pointer";
+    const no = document.createElement("button");
+    no.type = "button";
+    no.textContent = "No";
+    no.style.cssText =
+      "min-height:36px;border:0;border-radius:10px;padding:8px 14px;background:#3a4350;color:#fff;font:inherit;cursor:pointer";
+    yes.addEventListener("click", () => {
+      hidePrompt();
+      chrome.runtime.sendMessage({ type: "meet-prompt-yes" }).catch(() => {});
+    });
+    no.addEventListener("click", () => {
+      hidePrompt();
+      chrome.runtime.sendMessage({ type: "meet-prompt-no" }).catch(() => {});
+    });
+    banner.append(text, yes, no);
+    document.documentElement.append(banner);
+  }
+
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (!msg || !msg.type) return false;
+    if (msg.type === "meet-prompt-show") {
+      showPrompt();
+      sendResponse({ ok: true });
+      return true;
+    }
+    if (msg.type === "meet-prompt-hide") {
+      hidePrompt();
+      sendResponse({ ok: true });
+      return true;
+    }
     if (msg.type === "meet-toggle") {
       const before = snapshot();
       const ok = toggleMute();

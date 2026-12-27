@@ -2,13 +2,13 @@
 
 Google Meet controller for the Waveshare ESP32-S3-Touch-AMOLED-1.75C.
 
-Mute, camera, and Meet reactions work while the Meet tab is in the background. Keyboard shortcuts are not used.
+The round screen idles as an animated character. Mute, camera, and Meet reactions stay available after you confirm a call. Keyboard shortcuts are not used.
 
 ## Paths
 
-- **USB Call control**: plug the fob in, then in Meet open Settings → Audio → Call control → Connect device. Chrome talks to the fob over WebHID. This path is mute only.
-- **BLE + helper**: install the Chrome helper, keep the session tab open, and connect the fob. The helper clicks Meet mute, camera, and reactions, then writes state back to the round screen.
-- If both are available, USB wins for mute so one tap cannot mute twice. Camera and reactions still go through the helper.
+- **USB Call control**: plug the fob in, then in Meet open Settings → Audio → Call control → Connect device. Chrome talks to the fob over WebHID. This path is mute only, and mute stays off until you confirm Meet controls.
+- **BLE + helper**: install the Chrome helper, keep the session tab open, and connect the fob. The helper watches Meet, asks before switching the fob into controls, then clicks mute, camera, and reactions.
+- If both are available after you confirm, USB wins for mute so one tap cannot mute twice. Camera and reactions still go through the helper.
 
 Meet’s own Bluetooth Call control is ChromeOS-only. This fob uses custom BLE GATT plus the helper on macOS and Linux.
 
@@ -51,7 +51,7 @@ A later flash cannot use `/dev/cu.usbmodem175C1`. Power the fob off, hold the bo
 1. Open `chrome://extensions`, enable Developer mode, Load unpacked, and select `extension/`.
 2. Click the Meet Fob toolbar icon. That opens the session tab.
 3. Click **Connect Meet Fob** and pick the device. Long-press the round screen if it is not advertising.
-4. Leave the session tab open while using BLE. The same page shows device info, sleep settings, and firmware install.
+4. Leave the session tab open while using BLE. The page keeps Connect in the top bar, asks about a Meet call in a banner, and splits Overview, Character, Device, and Firmware into tabs.
 
 The helper reads the fob firmware over BLE and compares it with the latest GitHub release. If a newer firmware is available, the toolbar icon shows a yellow exclamation mark. The session page lists published GitHub releases and can install the selected image:
 
@@ -76,20 +76,26 @@ Then reconnect the fob so Chrome can open the HID device.
 
 ## Screens
 
-Tap the disc to mute or unmute. The first screen also has camera and reaction buttons with icons. Content stays inside the 66 px round margin. Swipe left for camera, then swipe left again for reactions. Swipe right to go back.
+The fob boots into Face mode. Luma is a green cube with cyan eyes, Mochi is a peach dumpling, and Bit is a pixel robot. Each one blinks, looks around, and moves with its own idle motion. Pick the character on the helper session page. The last choice is saved on the fob.
 
+When the helper sees an active Google Meet call, Chrome shows a Yes / No banner and the fob plays a Meet-alert animation with the same question. Yes opens Meet controls. No keeps the face. During that call, swipe left on the face for a Meet page and switch later. When the call ends, the fob returns to faces.
+
+After you confirm, tap the disc to mute or unmute. The first Meet screen also has camera and reaction buttons with icons. Content stays inside the 66 px round margin. Swipe left for camera, then swipe left again for reactions. Swipe right to go back.
+
+- FACE: animated character, tap does not mute
+- PROMPT: Meet-alert face plus Yes / No
 - LIVE: green, microphone on
 - MUTED: red, microphone off
-- WAIT: dim, no Meet link
+- WAIT: shown on Meet controls when the call is gone
 - PAIRING: blue, helper connecting
 - USB icon: bright when the cable is mounted
 - Bluetooth icon: bright when the Chrome helper is connected
 - CAMERA: tap the disc to turn the camera on or off
 - REACT: Meet’s standard reaction emoji: 💖 👍 🎉 👏 😂 😮 😢 🤔 👎
 
-Camera and reactions need the Chrome helper. USB Call control stays mute-only.
+Camera and reactions need the Chrome helper. USB Call control stays mute-only, and only after Meet controls are confirmed. If the helper is closed, the fob stays on faces.
 
-Hold the disc to enter pairing when USB Meet is not in a call.
+Hold the disc to enter pairing unless USB Meet controls are already confirmed.
 
 ## Sleep
 

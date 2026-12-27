@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>FACE</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 466px;
+        height: 466px;
+        background: #000;
+        overflow: hidden;
+      }
+      .device {
+        width: 466px;
+        height: 466px;
+        border-radius: 50%;
+        overflow: hidden;
+        position: relative;
+        background: #05070a;
+      }
+      .cube {
+        position: absolute;
+        left: 126px;
+        top: 138px;
+        width: 214px;
+        height: 196px;
+        border-radius: 52px;
+        background: #187a48;
+      }
+      .gloss {
+        position: absolute;
+        left: 158px;
+        top: 150px;
+        width: 46px;
+        height: 18px;
+        border-radius: 10px;
+        background: #2fbf6a;
+      }
+      .eye {
+        position: absolute;
+        top: 208px;
+        width: 74px;
+        height: 50px;
+        border-radius: 26px;
+        background: #7ee7ff;
+      }
+      .eye.left {
+        left: 148px;
+      }
+      .eye.right {
+        right: 148px;
+      }
+      .pupil {
+        position: absolute;
+        left: 25px;
+        top: 10px;
+        width: 24px;
+        height: 30px;
+        border-radius: 12px;
+        background: #0b3a44;
+      }
+      .shine {
+        position: absolute;
+        left: 8px;
+        top: 6px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #f4fbff;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="device">
+      <div class="cube"></div>
+      <div class="gloss"></div>
+      <div class="eye left">
+        <div class="pupil"></div>
+        <div class="shine"></div>
+      </div>
+      <div class="eye right">
+        <div class="pupil"></div>
+        <div class="shine"></div>
+      </div>
+    </div>
+  </body>
+</html>

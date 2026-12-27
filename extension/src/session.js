@@ -6,21 +6,30 @@ import { flashBle, flashCdc, requestAppPort } from "./flash-ota.js";
 import {
     BATT_UNKNOWN,
     CAM_UNKNOWN,
+    CHARACTERS,
+    CHAR_LUMA,
     CMD_CAMERA_TAP,
+    CMD_MEET_NO,
+    CMD_MEET_YES,
     CMD_MUTE_TAP,
     CMD_UUID,
     CONFIG_UUID,
     DEVICE_NAME,
     INFO_UUID,
+    MODE_FACE,
+    MODE_MEET,
+    MODE_PROMPT,
     OTA_CTRL_UUID,
     STATUS_LIVE,
     STATUS_MUTED,
-    STATUS_PAIRING,
     STATUS_UUID,
     STATUS_WAIT,
     SVC_UUID,
+    characterId,
+    characterName,
     isReactionCmd,
     packSleepConfig,
+    packStatus,
     reactionIndex,
     sleepConfigValid,
     sleepStageName,
@@ -37,6 +46,7 @@ import {
 } from "./updates.js";
 
 const statusEl = document.getElementById("status");
+const statusDetailEl = document.getElementById("status-detail");
 const connectBtn = document.getElementById("connect");
 const saveBtn = document.getElementById("save");
 const sleepForm = document.getElementById("sleep-form");
@@ -60,6 +70,15 @@ const flashUsbBtn = document.getElementById("flash-usb");
 const flashBootBtn = document.getElementById("flash-boot");
 const flashProgressEl = document.getElementById("flash-progress");
 const flashStatusEl = document.getElementById("flash-status");
+const characterListEl = document.getElementById("character-list");
+const characterNowEl = document.getElementById("character-now");
+const promptEl = document.getElementById("meet-prompt");
+const promptYesBtn = document.getElementById("meet-yes");
+const promptNoBtn = document.getElementById("meet-no");
+const modeEl = document.getElementById("fob-mode");
+const tabListEl = document.querySelector(".tabs");
+const openFirmwareBtn = document.getElementById("open-firmware");
+const TABS = ["overview", "character", "device", "firmware"];
 
 let device = null;
 let cmdChar = null;
@@ -71,15 +90,83 @@ let pendingStatus = null;
 let syncToken = 0;
 let lastStatus = STATUS_WAIT;
 let lastCamera = CAM_UNKNOWN;
+let lastMode = MODE_FACE;
+let lastCharacter = CHAR_LUMA;
 let lastReportedFirmware = "";
 let gattService = null;
 let deviceOta = false;
 let releases = [];
 let flashing = false;
 let inCall = false;
+const STORE_CHARACTER = "character";
 
 function setStatus(text) {
-  statusEl.textContent = text;
+  const message = String(text || "");
+  const lower = message.toLowerCase();
+  let state = "idle";
+  let label = message;
+  if (lower.startsWith("connected")) {
+    state = "connected";
+    label = "Connected";
+  } else if (lower.includes("choose") || lower.includes("connecting")) {
+    state = "busy";
+    label = "Connecting";
+  } else if (lower.includes("disconnect")) {
+    state = "error";
+    label = "Disconnected";
+  } else if (lower.includes("status write failed")) {
+    state = "error";
+    label = "Write failed";
+  } else if (
+    lower.includes("fail") ||
+    lower.includes("cancel") ||
+    lower.includes("error") ||
+    lower.includes("gesture")
+  ) {
+    state = "error";
+    label = lower.includes("cancel") ? "Connect cancelled" : "Connect failed";
+  }
+  statusEl.textContent = label;
+  statusEl.title = message;
+  statusEl.dataset.state = state;
+  if (statusDetailEl) {
+    const showDetail = message && message !== label && label !== "Connected";
+    statusDetailEl.hidden = !showDetail;
+    statusDetailEl.textContent = showDetail ? message : "";
+    statusDetailEl.dataset.kind = state === "error" ? "error" : "";
+  }
+}
+
+/**
+ * Show one helper section and hide the rest.
+ * @param {string} name Tab id suffix.
+ * @param {boolean} [focusTab] Move keyboard focus to the tab.
+ */
+function showTab(name, focusTab) {
+  const next = TABS.includes(name) ? name : "overview";
+  for (const tab of TABS) {
+    const selected = tab === next;
+    const tabBtn = document.getElementById(`tab-${tab}`);
+    const panel = document.getElementById(`panel-${tab}`);
+    if (tabBtn) {
+      tabBtn.setAttribute("aria-selected", selected ? "true" : "false");
+      tabBtn.tabIndex = selected ? 0 : -1;
+      if (selected && focusTab) tabBtn.focus();
+    }
+    if (panel) {
+      panel.hidden = !selected;
+      panel.dataset.active = selected ? "true" : "false";
+    }
+  }
+}
+
+/** Highlight the idle character cards to match the saved choice. */
+function renderCharacterChoice() {
+  if (characterNowEl) characterNowEl.textContent = characterName(lastCharacter);
+  if (!characterListEl) return;
+  for (const input of characterListEl.querySelectorAll("input")) {
+    input.checked = Number(input.value) === lastCharacter;
+  }
 }
 
 function setControlsEnabled(enabled) {
@@ -104,6 +191,18 @@ function selectedRelease() {
 
 function setFlashStatus(text) {
   flashStatusEl.textContent = text || "";
+  const lower = String(text || "").toLowerCase();
+  flashStatusEl.dataset.kind = !text
+    ? ""
+    : lower.includes("fail") ||
+        lower.includes("blocked") ||
+        lower.includes("need") ||
+        lower.includes("hash") ||
+        lower.includes("choose a")
+      ? "error"
+      : lower.includes("complete")
+        ? "ok"
+        : "";
 }
 
 function setFlashProgress(percent) {
@@ -127,7 +226,7 @@ function refreshFlashButtons() {
 
 function renderUpdate(update) {
   const available = Boolean(update && update.available);
-  updateEl.style.display = available ? "block" : "none";
+  updateEl.dataset.show = available ? "true" : "false";
   if (!available) return;
   updateDeviceEl.textContent = update.deviceFirmware || "—";
   updateLatestEl.textContent = update.latest || "—";
@@ -271,7 +370,10 @@ function renderMeet(state) {
   const status =
     state && typeof state.status === "number" ? state.status : STATUS_WAIT;
   meetEl.textContent = statusName(status);
-  inCall = status === STATUS_LIVE || status === STATUS_MUTED;
+  inCall =
+    Boolean(state && state.inCall) ||
+    status === STATUS_LIVE ||
+    status === STATUS_MUTED;
   refreshFlashButtons();
   cameraEl.textContent =
     state && state.cameraOn === true
@@ -279,6 +381,21 @@ function renderMeet(state) {
       : state && state.cameraOn === false
         ? "off"
         : "unknown";
+  const mode = state && typeof state.mode === "number" ? state.mode : MODE_FACE;
+  if (modeEl) {
+    modeEl.textContent =
+      mode === MODE_MEET
+        ? "Meet controls"
+        : mode === MODE_PROMPT
+          ? "asking"
+          : "faces";
+  }
+  if (promptEl) {
+    const show = Boolean(state && state.prompt);
+    promptEl.hidden = !show;
+    promptEl.dataset.show = show ? "true" : "false";
+  }
+  renderCharacterChoice();
 }
 
 function fillConfig(cfg) {
@@ -303,20 +420,42 @@ function bumpSync() {
   return syncToken;
 }
 
-async function writeStatus(status, camera) {
+async function writeStatus(status, camera, mode, character) {
   const nextStatus = typeof status === "number" ? status : lastStatus;
   const nextCamera = typeof camera === "number" ? camera : lastCamera;
-  if (typeof status !== "number" && typeof camera !== "number") return;
+  const nextMode = typeof mode === "number" ? mode : lastMode;
+  const nextCharacter =
+    typeof character === "number" ? character : lastCharacter;
+  if (
+    typeof status !== "number" &&
+    typeof camera !== "number" &&
+    typeof mode !== "number" &&
+    typeof character !== "number"
+  ) {
+    return;
+  }
   lastStatus = nextStatus;
   lastCamera = nextCamera;
-  pendingStatus = { status: nextStatus, camera: nextCamera };
+  lastMode = nextMode;
+  lastCharacter = nextCharacter;
+  pendingStatus = {
+    status: nextStatus,
+    camera: nextCamera,
+    mode: nextMode,
+    character: nextCharacter,
+  };
   if (!statusChar || writing) return;
   writing = true;
   try {
     while (pendingStatus && statusChar) {
       const next = pendingStatus;
       pendingStatus = null;
-      const payload = Uint8Array.of(next.status, next.camera);
+      const payload = packStatus(
+        next.status,
+        next.camera,
+        next.mode,
+        next.character,
+      );
       if (statusChar.properties.writeWithoutResponse) {
         await statusChar.writeValueWithoutResponse(payload);
       } else {
@@ -328,12 +467,18 @@ async function writeStatus(status, camera) {
   } finally {
     writing = false;
     if (pendingStatus && statusChar) {
-      void writeStatus(pendingStatus.status, pendingStatus.camera);
+      void writeStatus(
+        pendingStatus.status,
+        pendingStatus.camera,
+        pendingStatus.mode,
+        pendingStatus.character,
+      );
     }
   }
 }
 
 async function syncFromMeet() {
+  if (flashing) return;
   const token = bumpSync();
   const state = await chrome.runtime.sendMessage({ type: "helper-query" });
   if (token !== syncToken) return;
@@ -341,10 +486,11 @@ async function syncFromMeet() {
     state && typeof state.status === "number" ? state.status : null;
   const camera =
     state && typeof state.camera === "number" ? state.camera : null;
+  const mode = state && typeof state.mode === "number" ? state.mode : MODE_FACE;
   if (status == null && camera == null) return;
-  await writeStatus(status, camera);
+  await writeStatus(status, camera, mode, lastCharacter);
   if (token !== syncToken) return;
-  renderMeet(state || { status: status ?? STATUS_WAIT });
+  renderMeet(state || { status: status ?? STATUS_WAIT, mode });
   if (device && device.gatt && device.gatt.connected) {
     setStatus("Connected");
   }
@@ -358,7 +504,7 @@ async function runHelper(type, extra) {
     result &&
     (typeof result.status === "number" || typeof result.camera === "number")
   ) {
-    await writeStatus(result.status, result.camera);
+    await writeStatus(result.status, result.camera, result.mode, lastCharacter);
     if (token === syncToken) renderMeet(result);
   }
 }
@@ -367,15 +513,26 @@ async function onCmd(event) {
   const value = event.target.value;
   if (!value || value.byteLength < 1) return;
   const cmd = value.getUint8(0);
+  if (cmd === CMD_MEET_YES) {
+    await runHelper("fob-meet-yes");
+    return;
+  }
+  if (cmd === CMD_MEET_NO) {
+    await runHelper("fob-meet-no");
+    return;
+  }
   if (cmd === CMD_MUTE_TAP) {
+    if (lastMode !== MODE_MEET) return;
     await runHelper("fob-mute-tap");
     return;
   }
   if (cmd === CMD_CAMERA_TAP) {
+    if (lastMode !== MODE_MEET) return;
     await runHelper("fob-camera-tap");
     return;
   }
   if (isReactionCmd(cmd)) {
+    if (lastMode !== MODE_MEET) return;
     await runHelper("fob-react", { index: reactionIndex(cmd) });
   }
 }
@@ -385,7 +542,7 @@ function onInfo(event) {
 }
 
 async function refreshInfo() {
-  if (!infoChar) return;
+  if (flashing || !infoChar) return;
   try {
     renderInfo(unpackInfo(await infoChar.readValue()));
   } catch (_err) {
@@ -430,7 +587,7 @@ async function connectGatt(selected) {
   fillConfig(unpackSleepConfig(await configChar.readValue()));
   renderInfo(unpackInfo(await infoChar.readValue()));
   setControlsEnabled(true);
-  await writeStatus(STATUS_PAIRING, CAM_UNKNOWN);
+  await writeStatus(STATUS_WAIT, CAM_UNKNOWN, MODE_FACE, lastCharacter);
   await syncFromMeet();
 }
 
@@ -472,13 +629,14 @@ sleepForm.addEventListener("submit", async (event) => {
 
 if (globalThis.chrome && chrome.runtime && chrome.runtime.onMessage) {
   chrome.runtime.onMessage.addListener((msg) => {
-    if (msg && msg.type === "meet-state") {
+    if (msg && msg.type === "meet-state" && !flashing) {
       void syncFromMeet();
     }
   });
 }
 
 setInterval(() => {
+  if (flashing) return;
   if (statusChar) void syncFromMeet();
   if (infoChar) void refreshInfo();
 }, 300);
@@ -494,9 +652,127 @@ flashBootBtn.addEventListener("click", () => {
   void runFlash("boot");
 });
 
+async function loadCharacter() {
+  if (!globalThis.chrome || !chrome.storage || !chrome.storage.local) {
+    lastCharacter = CHAR_LUMA;
+    renderCharacterChoice();
+    return;
+  }
+  const stored = await chrome.storage.local.get([STORE_CHARACTER]);
+  lastCharacter = characterId(stored[STORE_CHARACTER]);
+  renderCharacterChoice();
+}
+
+/**
+ * Persist the idle character and send it to a connected fob.
+ * @param {number} next Character id.
+ */
+async function selectCharacter(next) {
+  lastCharacter = characterId(next);
+  renderCharacterChoice();
+  if (globalThis.chrome && chrome.storage && chrome.storage.local) {
+    await chrome.storage.local.set({ [STORE_CHARACTER]: lastCharacter });
+  }
+  if (statusChar) {
+    await writeStatus(lastStatus, lastCamera, lastMode, lastCharacter);
+  }
+  if (device && device.gatt && device.gatt.connected) {
+    setStatus("Connected");
+  }
+}
+
+if (characterListEl) {
+  for (const item of CHARACTERS) {
+    const label = document.createElement("label");
+    label.className = "choice";
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = "character";
+    input.value = String(item.id);
+    input.checked = item.id === lastCharacter;
+    input.setAttribute("aria-label", item.name);
+    const preview = document.createElement("div");
+    preview.className = `preview ${item.key}`;
+    preview.setAttribute("aria-hidden", "true");
+    preview.innerHTML = [
+      '<span class="sprite">',
+      '<span class="body"></span>',
+      '<span class="plate"></span>',
+      '<span class="accent"></span>',
+      '<span class="led"></span>',
+      '<span class="cheek left"></span>',
+      '<span class="cheek right"></span>',
+      '<span class="eye left"><span class="pupil"></span><span class="shine"></span></span>',
+      '<span class="eye right"><span class="pupil"></span><span class="shine"></span></span>',
+      '<span class="mouth"></span>',
+      "</span>",
+    ].join("");
+    const name = document.createElement("strong");
+    name.textContent = item.name;
+    label.append(input, preview, name);
+    characterListEl.append(label);
+  }
+  characterListEl.addEventListener("change", (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.name !== "character") {
+      return;
+    }
+    void selectCharacter(Number(input.value));
+  });
+}
+
+if (tabListEl) {
+  tabListEl.addEventListener("click", (event) => {
+    const tab = event.target.closest("[role='tab']");
+    if (!tab) return;
+    showTab(tab.id.replace("tab-", ""), false);
+  });
+  tabListEl.addEventListener("keydown", (event) => {
+    const index = TABS.findIndex(
+      (name) =>
+        document.getElementById(`tab-${name}`) === document.activeElement,
+    );
+    if (index < 0) return;
+    let next = index;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      next = (index + 1) % TABS.length;
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      next = (index - 1 + TABS.length) % TABS.length;
+    } else if (event.key === "Home") {
+      next = 0;
+    } else if (event.key === "End") {
+      next = TABS.length - 1;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    showTab(TABS[next], true);
+  });
+}
+
+if (openFirmwareBtn) {
+  openFirmwareBtn.addEventListener("click", () => {
+    showTab("firmware", true);
+  });
+}
+
+if (promptYesBtn) {
+  promptYesBtn.addEventListener("click", () => {
+    void runHelper("meet-prompt-yes");
+  });
+}
+if (promptNoBtn) {
+  promptNoBtn.addEventListener("click", () => {
+    void runHelper("meet-prompt-no");
+  });
+}
+
+showTab("overview");
 clearDevice();
 refreshFlashButtons();
+renderCharacterChoice();
 void loadReleases();
+void loadCharacter();
 if (globalThis.chrome && chrome.runtime && chrome.runtime.sendMessage) {
   void chrome.runtime.sendMessage({ type: "update-query" }).then(renderUpdate);
 }

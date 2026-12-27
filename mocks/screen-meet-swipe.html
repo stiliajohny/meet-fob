@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>MEET SWIPE</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 466px;
+        height: 466px;
+        background: #000;
+        overflow: hidden;
+      }
+      .device {
+        width: 466px;
+        height: 466px;
+        border-radius: 50%;
+        overflow: hidden;
+        position: relative;
+        background: #10151c;
+        color: #f4f7fb;
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+      }
+      .safe {
+        position: absolute;
+        inset: 66px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: 28px 16px 24px;
+      }
+      .link {
+        font-size: 16px;
+        letter-spacing: 0.16em;
+        font-weight: 700;
+      }
+      .center {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+      }
+      .state {
+        font-size: 28px;
+        font-weight: 750;
+      }
+      .btn {
+        width: 140px;
+        height: 52px;
+        border-radius: 26px;
+        background: #1d6fd1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+      }
+      .hint {
+        font-size: 18px;
+        opacity: 0.92;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="device">
+      <div class="safe">
+        <div class="link">MEET</div>
+        <div class="center">
+          <div class="state">Call on</div>
+          <div class="btn">Switch</div>
+        </div>
+        <div class="hint">Swipe for faces</div>
+      </div>
+    </div>
+  </body>
+</html>

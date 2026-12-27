@@ -4,379 +4,284 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Meet Fob session</title>
-    <style>
-      :root {
-        color-scheme: dark;
-        --bg: #0b0d10;
-        --surface: #14181e;
-        --surface-2: #1b2129;
-        --border: #2a323c;
-        --text: #f4f7fb;
-        --muted: #8b95a3;
-        --primary: #1d6fd1;
-        --primary-hover: #2b82ea;
-        --primary-active: #1658a8;
-        --ok: #0f9d58;
-        --warn: #d4a017;
-        --danger: #d7263d;
-        --focus: #8bb8f0;
-        font-family: "Avenir Next", "Segoe UI", sans-serif;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        min-height: 100vh;
-        background: var(--bg);
-        color: var(--text);
-        padding: 32px 16px;
-      }
-      main {
-        width: min(720px, 100%);
-        margin: 0 auto;
-        display: grid;
-        gap: 16px;
-      }
-      header,
-      section {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 24px;
-      }
-      header {
-        display: flex;
-        justify-content: space-between;
-        gap: 16px;
-        align-items: flex-start;
-      }
-      h1,
-      h2 {
-        margin: 0 0 8px;
-        font-weight: 650;
-      }
-      h1 {
-        font-size: 24px;
-        line-height: 32px;
-      }
-      h2 {
-        font-size: 18px;
-        line-height: 28px;
-      }
-      p,
-      .hint,
-      dt {
-        color: var(--muted);
-        line-height: 1.5;
-      }
-      p {
-        margin: 0;
-      }
-      button,
-      input,
-      select {
-        font: inherit;
-      }
-      button {
-        appearance: none;
-        min-height: 44px;
-        border: 0;
-        border-radius: 10px;
-        padding: 12px 16px;
-        font-size: 16px;
-        font-weight: 650;
-        background: var(--primary);
-        color: white;
-        cursor: pointer;
-      }
-      button:hover {
-        background: var(--primary-hover);
-      }
-      button:active {
-        background: var(--primary-active);
-      }
-      button:focus-visible,
-      input:focus-visible {
-        outline: 2px solid var(--focus);
-        outline-offset: 2px;
-      }
-      button:disabled,
-      input:disabled,
-      select:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
-      button.secondary {
-        background: var(--surface-2);
-        color: var(--text);
-        border: 1px solid var(--border);
-      }
-      button.secondary:hover {
-        background: #232b35;
-      }
-      button.secondary:active {
-        background: #161c23;
-      }
-      select {
-        min-height: 44px;
-        width: 100%;
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        background: var(--surface-2);
-        color: var(--text);
-        padding: 8px 12px;
-      }
-      select:focus-visible {
-        outline: 2px solid var(--focus);
-        outline-offset: 2px;
-      }
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-      progress {
-        width: 100%;
-        height: 8px;
-        accent-color: var(--primary);
-      }
-      #status {
-        margin-top: 16px;
-        font-weight: 650;
-      }
-      #update {
-        display: none;
-        background: #3a2e0a;
-        border: 1px solid var(--warn);
-        border-radius: 16px;
-        padding: 16px 24px;
-      }
-      #update strong {
-        color: #f4c400;
-      }
-      #update a {
-        color: #f4c400;
-      }
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 16px;
-      }
-      dl {
-        margin: 0;
-        display: grid;
-        gap: 8px;
-      }
-      .stat {
-        background: var(--surface-2);
-        border-radius: 12px;
-        padding: 16px;
-      }
-      dt {
-        font-size: 12px;
-        line-height: 16px;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-      }
-      dd {
-        margin: 8px 0 0;
-        font-size: 20px;
-        line-height: 28px;
-        font-weight: 650;
-      }
-      form {
-        display: grid;
-        gap: 16px;
-      }
-      label.row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        min-height: 44px;
-      }
-      .fields {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 16px;
-      }
-      .field {
-        display: grid;
-        gap: 8px;
-      }
-      .field span {
-        color: var(--muted);
-        font-size: 14px;
-      }
-      input[type="number"] {
-        min-height: 44px;
-        width: 100%;
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        background: var(--surface-2);
-        color: var(--text);
-        padding: 8px 12px;
-      }
-      input[type="checkbox"] {
-        width: 20px;
-        height: 20px;
-      }
-      .error {
-        color: #ffb4be;
-        min-height: 24px;
-      }
-      @media (max-width: 640px) {
-        header,
-        .grid,
-        .fields {
-          grid-template-columns: 1fr;
-          display: grid;
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        * {
-          transition: none !important;
-        }
-      }
-    </style>
+    <link rel="stylesheet" href="session.css" />
   </head>
   <body>
-    <main>
-      <header>
-        <div>
-          <h1>Meet Fob</h1>
-          <p>
-            Keep this tab open for BLE mute, camera, reactions, and sleep
-            settings. USB Call control still handles mute when the cable is
-            connected.
-          </p>
-          <div id="status">Not connected</div>
+    <a class="skip" href="#panel-overview">Skip to controls</a>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="mark" aria-hidden="true">
+            <span></span>
+            <span></span>
+          </div>
+          <div>
+            <h1>Meet Fob</h1>
+            <p class="lede">Keep this tab open while the fob is connected.</p>
+          </div>
         </div>
-        <button id="connect" type="button">Connect Meet Fob</button>
+        <div class="top-actions">
+          <div id="status" class="pill" data-state="idle" role="status">
+            Not connected
+          </div>
+          <button id="connect" type="button">Connect Meet Fob</button>
+        </div>
       </header>
+      <p id="status-detail" class="status-line status-detail" role="status" hidden></p>
 
-      <section id="update" role="status">
+      <section id="update" class="banner" role="status">
         <strong>Firmware update available.</strong>
         Device <span id="update-device">—</span> can move to
         <span id="update-latest">—</span>.
-        Choose a release below and install it from this page.
+        <button id="open-firmware" class="linkish" type="button">
+          Open Firmware to install it
+        </button>
       </section>
 
-      <section>
-        <h2>Firmware</h2>
-        <p class="hint">
-          Pick any published GitHub release. BLE and running USB need firmware
-          1.2.0 or newer on the fob. Version 1.1.0 needs one BOOT flash first.
-          Flash is blocked during a Meet call.
-        </p>
-        <label class="field" style="margin-top: 16px">
-          <span>GitHub release</span>
-          <select id="release"></select>
-        </label>
-        <div class="actions" style="margin-top: 16px">
-          <button id="flash-ble" type="button" disabled>Install over BLE</button>
-          <button id="flash-usb" type="button" class="secondary">
-            Install over USB
+      <section
+        id="meet-prompt"
+        class="prompt"
+        hidden
+        aria-labelledby="meet-prompt-title"
+      >
+        <div>
+          <h2 id="meet-prompt-title">Meet call detected</h2>
+          <p class="hint">
+            Switch the fob to Google Meet controls? Faces stay on if you
+            decline.
+          </p>
+        </div>
+        <div class="actions">
+          <button id="meet-yes" type="button">Yes, use Meet controls</button>
+          <button id="meet-no" type="button" class="secondary">
+            No, keep faces
           </button>
-          <button id="flash-boot" type="button" class="secondary">
-            Flash BOOT mode
-          </button>
-        </div>
-        <progress id="flash-progress" max="100" value="0" hidden></progress>
-        <div id="flash-status" class="error" role="status"></div>
-      </section>
-
-      <section>
-        <h2>Device</h2>
-        <div class="grid">
-          <dl class="stat">
-            <dt>Firmware</dt>
-            <dd id="fw">—</dd>
-          </dl>
-          <dl class="stat">
-            <dt>Battery</dt>
-            <dd id="battery">—</dd>
-          </dl>
-          <dl class="stat">
-            <dt>Power</dt>
-            <dd id="power">—</dd>
-          </dl>
-          <dl class="stat">
-            <dt>Sleep stage</dt>
-            <dd id="stage">—</dd>
-          </dl>
         </div>
       </section>
 
-      <section>
-        <h2>Meet</h2>
-        <div class="grid">
-          <dl class="stat">
-            <dt>Call</dt>
-            <dd id="meet">wait</dd>
-          </dl>
-          <dl class="stat">
-            <dt>Camera</dt>
-            <dd id="camera">unknown</dd>
-          </dl>
-        </div>
-        <p class="hint" style="margin-top: 16px">
-          Camera and reactions need this helper. USB Call control stays
-          mute-only.
-        </p>
-      </section>
+      <nav class="tabs" role="tablist" aria-label="Meet Fob sections">
+        <button
+          class="tab"
+          id="tab-overview"
+          type="button"
+          role="tab"
+          aria-controls="panel-overview"
+          aria-selected="true"
+          tabindex="0"
+        >
+          Overview
+        </button>
+        <button
+          class="tab"
+          id="tab-character"
+          type="button"
+          role="tab"
+          aria-controls="panel-character"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          Character
+        </button>
+        <button
+          class="tab"
+          id="tab-device"
+          type="button"
+          role="tab"
+          aria-controls="panel-device"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          Device
+        </button>
+        <button
+          class="tab"
+          id="tab-firmware"
+          type="button"
+          role="tab"
+          aria-controls="panel-firmware"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          Firmware
+        </button>
+      </nav>
 
-      <section>
-        <h2>Sleep</h2>
-        <form id="sleep-form">
-          <label class="row">
-            <input id="sleep-enabled" type="checkbox" disabled />
-            Enable idle sleep
-          </label>
-          <div class="fields">
-            <label class="field">
-              <span>Dim after (seconds)</span>
-              <input
-                id="dim-s"
-                type="number"
-                min="5"
-                max="3600"
-                value="15"
-                disabled
-              />
-            </label>
-            <label class="field">
-              <span>Screen off after (seconds)</span>
-              <input
-                id="off-s"
-                type="number"
-                min="5"
-                max="3600"
-                value="30"
-                disabled
-              />
-            </label>
-            <label class="field">
-              <span>Deep sleep after (seconds)</span>
-              <input
-                id="deep-s"
-                type="number"
-                min="5"
-                max="3600"
-                value="120"
-                disabled
-              />
-            </label>
+      <main>
+        <section
+          class="panel"
+          id="panel-overview"
+          role="tabpanel"
+          aria-labelledby="tab-overview"
+          data-active="true"
+        >
+          <div class="panel-head">
+            <h2>Overview</h2>
+            <p class="hint">
+              Faces stay on until you confirm a call. After that, mute, camera,
+              and reactions work from the fob.
+            </p>
           </div>
-          <button id="save" type="submit" disabled>Save sleep settings</button>
-          <div id="sleep-error" class="error" role="status"></div>
-        </form>
-        <p class="hint">
-          Dim and screen-off wake with a tap or the top PWR button. Deep sleep
-          wakes only with PWR, and Bluetooth plus USB drop until you reconnect.
-        </p>
-      </section>
-    </main>
+          <div class="grid">
+            <dl class="stat">
+              <dt>Call</dt>
+              <dd id="meet">wait</dd>
+            </dl>
+            <dl class="stat">
+              <dt>Camera</dt>
+              <dd id="camera">unknown</dd>
+            </dl>
+            <dl class="stat">
+              <dt>Fob mode</dt>
+              <dd id="fob-mode">faces</dd>
+            </dl>
+            <dl class="stat">
+              <dt>Character</dt>
+              <dd id="character-now">Luma</dd>
+            </dl>
+          </div>
+        </section>
+
+        <section
+          class="panel"
+          id="panel-character"
+          role="tabpanel"
+          aria-labelledby="tab-character"
+          hidden
+        >
+          <div class="panel-head">
+            <h2>Character</h2>
+          </div>
+          <div
+            id="character-list"
+            class="choices"
+            role="radiogroup"
+            aria-label="Idle character"
+          ></div>
+        </section>
+
+        <section
+          class="panel"
+          id="panel-device"
+          role="tabpanel"
+          aria-labelledby="tab-device"
+          hidden
+        >
+          <div class="panel-head">
+            <h2>Device</h2>
+            <p class="hint">Live fob status and idle sleep.</p>
+          </div>
+          <div class="grid">
+            <dl class="stat">
+              <dt>Firmware</dt>
+              <dd id="fw">—</dd>
+            </dl>
+            <dl class="stat">
+              <dt>Battery</dt>
+              <dd id="battery">—</dd>
+            </dl>
+            <dl class="stat">
+              <dt>Power</dt>
+              <dd id="power">—</dd>
+            </dl>
+            <dl class="stat">
+              <dt>Sleep stage</dt>
+              <dd id="stage">—</dd>
+            </dl>
+          </div>
+          <form id="sleep-form">
+            <h3>Sleep</h3>
+            <label class="row">
+              <input id="sleep-enabled" type="checkbox" disabled />
+              Enable idle sleep
+            </label>
+            <div class="fields">
+              <label class="field">
+                <span>Dim after (seconds)</span>
+                <input
+                  id="dim-s"
+                  type="number"
+                  min="5"
+                  max="3600"
+                  value="15"
+                  disabled
+                />
+              </label>
+              <label class="field">
+                <span>Screen off after (seconds)</span>
+                <input
+                  id="off-s"
+                  type="number"
+                  min="5"
+                  max="3600"
+                  value="30"
+                  disabled
+                />
+              </label>
+              <label class="field">
+                <span>Deep sleep after (seconds)</span>
+                <input
+                  id="deep-s"
+                  type="number"
+                  min="5"
+                  max="3600"
+                  value="120"
+                  disabled
+                />
+              </label>
+            </div>
+            <button id="save" type="submit" disabled>Save sleep settings</button>
+            <div id="sleep-error" class="status-line" role="status"></div>
+          </form>
+          <p class="hint">
+            Dim and screen-off wake with a tap or the top PWR button. Deep sleep
+            wakes only with PWR, and Bluetooth plus USB drop until you
+            reconnect.
+          </p>
+        </section>
+
+        <section
+          class="panel"
+          id="panel-firmware"
+          role="tabpanel"
+          aria-labelledby="tab-firmware"
+          hidden
+        >
+          <div class="panel-head">
+            <h2>Firmware</h2>
+            <p class="hint">
+              Install a published GitHub release. Flash is blocked during a Meet
+              call.
+            </p>
+          </div>
+          <label class="field">
+            <span>GitHub release</span>
+            <select id="release"></select>
+          </label>
+          <div class="actions">
+            <button id="flash-ble" type="button" disabled>
+              Install over BLE
+            </button>
+            <button id="flash-usb" type="button" class="secondary">
+              Install over USB
+            </button>
+            <button id="flash-boot" type="button" class="secondary">
+              Flash BOOT mode
+            </button>
+          </div>
+          <progress id="flash-progress" max="100" value="0" hidden></progress>
+          <div id="flash-status" class="status-line" role="status"></div>
+          <details>
+            <summary>Install notes</summary>
+            <p class="hint">
+              BLE and running USB need firmware 1.2.0 or newer on the fob.
+              Version 1.1.0 needs one BOOT flash first. BOOT mode is also the
+              recovery path: power off, hold BOOT, power on, then pick the
+              download port.
+            </p>
+          </details>
+        </section>
+      </main>
+    </div>
     <script type="module" src="src/session.js"></script>
   </body>
 </html>

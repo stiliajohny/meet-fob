@@ -77,7 +77,7 @@ fullclean: ## Remove firmware build dir
 
 extension: ## Pack the Chrome helper zip
 	mkdir -p $(ROOT)/extension/dist
-	cd $(ROOT)/extension && zip -qr dist/meet-fob-helper.zip manifest.json session.html src icons vendor
+	cd $(ROOT)/extension && zip -qr dist/meet-fob-helper.zip manifest.json session.html session.css src icons vendor
 	@echo "Packed extension/dist/meet-fob-helper.zip"
 
 extension-clean: ## Remove packed helper zip

@@ -13,7 +13,8 @@
 extern "C" {
 #endif
 
-typedef void (*meet_ble_status_cb_t)(uint8_t status, uint8_t camera);
+typedef void (*meet_ble_status_cb_t)(uint8_t status, uint8_t camera, uint8_t mode,
+                                    uint8_t character);
 typedef void (*meet_ble_conn_cb_t)(bool connected);
 typedef bool (*meet_ble_config_cb_t)(const meet_fob_sleep_config_t *cfg);
 typedef void (*meet_ble_info_cb_t)(uint8_t out[MEET_FOB_INFO_LEN]);

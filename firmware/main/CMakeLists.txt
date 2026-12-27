@@ -6,6 +6,7 @@ idf_component_register(
         "meet_ble.c"
         "meet_cdc_ota.c"
         "meet_emoji.c"
+        "meet_face.c"
         "meet_ota.c"
         "meet_power.c"
         "meet_ui.c"
