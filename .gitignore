@@ -1,0 +1,20 @@
+# ESP-IDF
+firmware/build/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/managed_components/
+firmware/host_test/test_meet_fob
+firmware/.cache/
+
+# Pack / release artifacts
+dist/
+extension/dist/
+*.zip
+
+# Local
+.DS_Store
+*.pyc
+__pycache__/
+.mock-server.pid
+.vscode/
+docs/superpowers/

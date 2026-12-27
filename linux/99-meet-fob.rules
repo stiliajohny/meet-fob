@@ -1,0 +1,3 @@
+# Meet Fob USB HID: allow the logged-in user and Chrome WebHID to open hidraw.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="303a", ATTRS{idProduct}=="80f0", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="303a", ATTRS{idProduct}=="80f0", MODE="0660", GROUP="plugdev"

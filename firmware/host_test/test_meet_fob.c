@@ -1,0 +1,100 @@
+/**
+ * @file test_meet_fob.c
+ * @brief Host tests for protocol helpers and USB-vs-BLE arbiter.
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "meet_arbiter.h"
+#include "meet_fob_protocol.h"
+
+static int g_fails;
+
+static void expect(int cond, const char *msg) {
+  if (!cond) {
+    fprintf(stderr, "FAIL: %s\n", msg);
+    g_fails++;
+  }
+}
+
+int main(void) {
+  expect(meet_fob_status_valid(MEET_FOB_STATUS_WAIT), "wait valid");
+  expect(meet_fob_status_valid(MEET_FOB_STATUS_PAIRING), "pairing valid");
+  expect(!meet_fob_status_valid(0x04), "unknown status rejected");
+  expect(meet_fob_cmd_mute_tap() == MEET_FOB_CMD_MUTE_TAP, "mute tap byte");
+  expect(meet_fob_cmd_valid(MEET_FOB_CMD_CAMERA_TAP), "camera cmd");
+  expect(meet_fob_cmd_react(0) == MEET_FOB_CMD_REACT_BASE, "react base");
+  expect(meet_fob_cmd_valid(meet_fob_cmd_react(8)), "last react");
+  expect(!meet_fob_cmd_valid(0x19), "unknown cmd rejected");
+  expect(meet_fob_camera_valid(MEET_FOB_CAM_OFF), "camera off valid");
+
+  meet_fob_sleep_config_t cfg;
+  meet_fob_sleep_config_default(&cfg);
+  expect(meet_fob_sleep_config_valid(&cfg), "default sleep config");
+  uint8_t packed_cfg[MEET_FOB_CONFIG_LEN];
+  meet_fob_config_pack(&cfg, packed_cfg);
+  meet_fob_sleep_config_t unpacked_cfg;
+  expect(meet_fob_config_unpack(packed_cfg, MEET_FOB_CONFIG_LEN, &unpacked_cfg),
+         "config unpack");
+  expect(unpacked_cfg.dim_s == 15 && unpacked_cfg.off_s == 30 &&
+             unpacked_cfg.deep_s == 120,
+         "default timeouts");
+  unpacked_cfg.off_s = 10;
+  expect(!meet_fob_sleep_config_valid(&unpacked_cfg), "timeout order rejected");
+  expect(!meet_fob_config_unpack(packed_cfg, 4, &unpacked_cfg),
+         "short config rejected");
+
+  meet_fob_info_t info = {
+      .battery = 87,
+      .flags = MEET_FOB_INFO_FLAG_USB | MEET_FOB_INFO_FLAG_SLEEP_EN,
+      .stage = MEET_FOB_SLEEP_DIM,
+      .fw_major = 1,
+      .fw_minor = 1,
+      .fw_patch = 0,
+  };
+  uint8_t packed_info[MEET_FOB_INFO_LEN];
+  meet_fob_info_pack(&info, packed_info);
+  meet_fob_info_t unpacked_info;
+  expect(meet_fob_info_unpack(packed_info, MEET_FOB_INFO_LEN, &unpacked_info),
+         "info unpack");
+  expect(unpacked_info.battery == 87 &&
+             unpacked_info.stage == MEET_FOB_SLEEP_DIM,
+         "info fields");
+  packed_info[3] = 9;
+  expect(!meet_fob_info_unpack(packed_info, MEET_FOB_INFO_LEN, &unpacked_info),
+         "bad stage rejected");
+
+  meet_arbiter_t arb;
+  meet_arbiter_reset(&arb);
+  expect(meet_arbiter_ui_status(&arb) == MEET_FOB_STATUS_WAIT, "boot WAIT");
+  expect(!meet_arbiter_tap_usb(&arb) && !meet_arbiter_tap_ble(&arb),
+         "WAIT ignores tap");
+
+  arb.pairing = true;
+  expect(meet_arbiter_ui_status(&arb) == MEET_FOB_STATUS_PAIRING, "pairing UI");
+
+  arb.ble_connected = true;
+  arb.ble_status = MEET_FOB_STATUS_LIVE;
+  arb.pairing = false;
+  expect(meet_arbiter_link(&arb) == MEET_LINK_BLE, "BLE link");
+  expect(meet_arbiter_tap_ble(&arb), "BLE tap");
+  expect(meet_arbiter_ui_status(&arb) == MEET_FOB_STATUS_LIVE, "BLE LIVE");
+
+  arb.usb_offhook = true;
+  arb.usb_muted = true;
+  expect(meet_arbiter_link(&arb) == MEET_LINK_USB, "USB wins over BLE");
+  expect(meet_arbiter_tap_usb(&arb) && !meet_arbiter_tap_ble(&arb),
+         "USB tap only");
+  expect(meet_arbiter_ui_status(&arb) == MEET_FOB_STATUS_MUTED, "USB MUTED");
+  expect(meet_arbiter_helper_ready(&arb), "USB call still allows helper cam");
+  arb.ble_camera = MEET_FOB_CAM_OFF;
+  expect(meet_arbiter_camera(&arb) == MEET_FOB_CAM_OFF, "helper camera off");
+
+  if (g_fails != 0) {
+    fprintf(stderr, "%d checks failed\n", g_fails);
+    return 1;
+  }
+  puts("meet fob host tests passed");
+  return 0;
+}

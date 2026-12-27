@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>WAIT</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 466px;
+        height: 466px;
+        background: #000;
+        overflow: hidden;
+      }
+      .device {
+        width: 466px;
+        height: 466px;
+        border-radius: 50%;
+        overflow: hidden;
+        position: relative;
+        background: radial-gradient(
+          circle at 50% 38%,
+          #3a4350 0%,
+          #232a33 62%,
+          #161b22 100%
+        );
+        color: #d7dee8;
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+      }
+      .safe {
+        position: absolute;
+        inset: 66px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: 28px 16px 24px;
+      }
+      .link {
+        font-size: 16px;
+        letter-spacing: 0.16em;
+        font-weight: 700;
+      }
+      .center {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+      .icon {
+        width: 92px;
+        height: 92px;
+      }
+      .state {
+        font-size: 48px;
+        font-weight: 750;
+        letter-spacing: 0.08em;
+      }
+      .sub {
+        font-size: 20px;
+      }
+      .hint {
+        font-size: 18px;
+        opacity: 0.92;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="device">
+      <div class="safe">
+        <div class="link">NO LINK</div>
+        <div class="center">
+          <svg
+            class="icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <circle cx="12" cy="12" r="8" />
+            <path d="M12 8v5" />
+            <path d="M12 16h.01" />
+          </svg>
+          <div class="state">WAIT</div>
+          <div class="sub">Waiting for Meet</div>
+        </div>
+        <div class="hint">Open Meet helper</div>
+      </div>
+    </div>
+  </body>
+</html>

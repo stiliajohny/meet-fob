@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: MIT
+# Waveshare ESP32-S3-Touch-AMOLED-1.75C (CO5300 QSPI + CST9217 + AXP2101).
+
+idf_component_register(
+    SRCS
+        "esp32_s3_touch_amoled_1_75c.c"
+        "axp2101.c"
+        "BAT_Driver.c"
+        "Display_CO5300.c"
+        "I2C_Driver.c"
+        "LVGL_Driver.c"
+        "PWR_Key.c"
+        "QMI8658.c"
+        "TCA9554PWR.c"
+    INCLUDE_DIRS
+        "."
+        "include"
+        "include/bsp"
+    PRIV_INCLUDE_DIRS
+        "priv_include"
+    REQUIRES
+        driver
+        esp_common
+        esp_driver_gpio
+        esp_driver_i2c
+        esp_driver_i2s
+        esp_driver_ledc
+        esp_driver_sdmmc
+        esp_driver_spi
+        esp_hw_support
+        esp_lcd
+        esp_system
+        espressif__esp_lcd_co5300
+        waveshare__esp_lcd_touch_cst9217
+        esp_timer
+        freertos
+        heap
+        lvgl
+    PRIV_REQUIRES
+        esp_psram
+        fatfs
+        spiffs
+)

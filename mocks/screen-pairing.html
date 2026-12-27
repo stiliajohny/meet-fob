@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>PAIRING</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 466px;
+        height: 466px;
+        background: #000;
+        overflow: hidden;
+      }
+      .device {
+        width: 466px;
+        height: 466px;
+        border-radius: 50%;
+        overflow: hidden;
+        position: relative;
+        background: radial-gradient(
+          circle at 50% 38%,
+          #4ea1ff 0%,
+          #1d6fd1 62%,
+          #0e3f7a 100%
+        );
+        color: #f3f8ff;
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+      }
+      .safe {
+        position: absolute;
+        inset: 66px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: 28px 16px 24px;
+      }
+      .link {
+        font-size: 16px;
+        letter-spacing: 0.16em;
+        font-weight: 700;
+      }
+      .center {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+      .icon {
+        width: 92px;
+        height: 92px;
+      }
+      .state {
+        font-size: 48px;
+        font-weight: 750;
+        letter-spacing: 0.08em;
+      }
+      .sub {
+        font-size: 20px;
+      }
+      .hint {
+        font-size: 18px;
+        opacity: 0.92;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="device">
+      <div class="safe">
+        <div class="link">PAIRING</div>
+        <div class="center">
+          <svg
+            class="icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <path d="M7 12a5 5 0 0 1 10 0" />
+            <path d="M4 12a8 8 0 0 1 16 0" />
+            <circle cx="12" cy="16" r="1.4" fill="currentColor" />
+          </svg>
+          <div class="state">BLE</div>
+          <div class="sub">Connect from Chrome</div>
+        </div>
+        <div class="hint">Keep PWR for power</div>
+      </div>
+    </div>
+  </body>
+</html>

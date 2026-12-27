@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT
+idf_component_register(
+    SRCS
+        "main.c"
+        "meet_arbiter.c"
+        "meet_ble.c"
+        "meet_emoji.c"
+        "meet_power.c"
+        "meet_ui.c"
+        "meet_usb.c"
+    INCLUDE_DIRS
+        "."
+        "../../protocol"
+    REQUIRES
+        bt
+        driver
+        esp_driver_gpio
+        esp_hw_support
+        esp_timer
+        esp_tinyusb
+        freertos
+        nvs_flash
+        ws175c_bsp
+)

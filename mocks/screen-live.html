@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>LIVE</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 466px;
+        height: 466px;
+        background: #000;
+        overflow: hidden;
+      }
+      .device {
+        width: 466px;
+        height: 466px;
+        border-radius: 50%;
+        overflow: hidden;
+        position: relative;
+        background: radial-gradient(
+          circle at 50% 38%,
+          #2fdf86 0%,
+          #0f9d58 62%,
+          #0b6b3c 100%
+        );
+        color: #062214;
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+      }
+      .safe {
+        position: absolute;
+        inset: 66px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: 28px 16px 24px;
+      }
+      .link {
+        font-size: 16px;
+        letter-spacing: 0.16em;
+        font-weight: 700;
+      }
+      .center {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+      .icon {
+        width: 92px;
+        height: 92px;
+      }
+      .state {
+        font-size: 48px;
+        font-weight: 750;
+        letter-spacing: 0.08em;
+      }
+      .sub {
+        font-size: 20px;
+      }
+      .hint {
+        font-size: 18px;
+        opacity: 0.92;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="device">
+      <div class="safe">
+        <div class="link">BLE LINKED</div>
+        <div class="center">
+          <svg
+            class="icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M6 11a6 6 0 0 0 12 0" />
+            <path d="M12 17v4" />
+            <path d="M8 21h8" />
+          </svg>
+          <div class="state">LIVE</div>
+          <div class="sub">Microphone on</div>
+        </div>
+        <div class="hint">Tap to mute</div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+description: Board support for Waveshare ESP32-S3-Touch-AMOLED-1.75C (CO5300 + CST9217)
+dependencies:
+  esp_codec_dev:
+    version: "~1.5"
+    public: true
+  esp_lcd_co5300: "*"
+  waveshare/esp_lcd_touch_cst9217:
+    version: "*"
+    override_path: ../waveshare__esp_lcd_touch_cst9217
+  espressif/esp_lvgl_adapter:
+    public: true
+    version: "*"
+  idf: ">=5.5"
+  lvgl/lvgl: ">=8,<10"
+  esp_lcd_panel_io_additions: "^1"
+tags:
+  - bsp
+targets:
+  - esp32s3
