@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Meet Fob Helper",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Connect the Meet Fob over BLE to mute, toggle camera, and send Meet reactions while the tab is in the background.",
   "permissions": [
     "alarms",

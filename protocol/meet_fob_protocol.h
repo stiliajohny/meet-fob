@@ -66,7 +66,7 @@ extern "C" {
 
 #define MEET_FOB_FW_MAJOR 1u
 #define MEET_FOB_FW_MINOR 2u
-#define MEET_FOB_FW_PATCH 0u
+#define MEET_FOB_FW_PATCH 1u
 
 #define MEET_FOB_OTA_OP_HELLO 0x00u
 #define MEET_FOB_OTA_OP_START 0x01u
